@@ -22,7 +22,7 @@ from tlcheck.fetcher import Fetcher
 from tlcheck.indexing import IndexChecker, load_manual_index
 from tlcheck.loader import load_deployed, load_plan
 from tlcheck.reconcile import reconcile
-from tlcheck.report import write_excel, write_partner_note
+from tlcheck.report import write_excel, write_partner_excel
 from tlcheck.scope import ScopeProber
 from tlcheck.textnorm import url_key
 
@@ -140,19 +140,18 @@ def main(argv: list[str] | None = None) -> int:
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
     xlsx = write_excel(out_dir / f"bao-cao-textlink-{stamp}.xlsx", checks, stats, sm, cfg,
                        target_res, {"plan": plan_path.name, "deployed": dep_path.name})
-    note = write_partner_note(out_dir / f"yeu-cau-doi-tac-{stamp}.md", checks, stats, sm, cfg)
+    note = write_partner_excel(out_dir / f"yeu-cau-doi-tac-{stamp}.xlsx", checks, stats, cfg)
 
     print(f"\nXong sau {time.time() - t0:.0f} giây.")
     print("─" * 62)
     print(f"  Kế hoạch {sm.plan_total} link | đối tác báo {sm.reported} | HỢP LỆ {sm.valid} "
           f"({sm.valid - sm.plan_total:+d})")
-    print(f"  Giữ {sm.keep} | Sửa {sm.fix} | Gỡ {sm.remove} | Không có link {sm.readd} | "
-          f"Bỏ bớt {sm.trim} | Cần bù {sm.shortage_total}")
-    print(f"  Ngoài kế hoạch {sm.off_plan} | Trùng {sm.duplicates} | Kiểm tra tay {sm.manual} | "
-          f"Index chưa kiểm tra {sm.index_unknown}")
+    print(f"  Giữ {sm.keep} | Gỡ {sm.remove} | Gỡ & bù {sm.remove_replace} | Thay link đích {sm.replace} | "
+          f"Loại {sm.drop}")
+    print(f"  Bỏ bớt {sm.trim} | Kiểm tra tay {sm.manual} | Cần bù {sm.shortage_total}")
     print("─" * 62)
     print(f"  Báo cáo Excel     : {xlsx}")
-    print(f"  Nội dung gửi đối tác: {note}")
+    print(f"  File gửi đối tác  : {note}")
     return 0
 
 

@@ -179,10 +179,22 @@ tr.detail>td{background:var(--sunken);padding:14px 16px}
 .preview table{min-width:560px;font-size:12.5px}
 .preview td,.preview th{padding:5px 8px}
 details.cfg summary{cursor:pointer;font-weight:600;padding:2px 0}
-.cfg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.cfg-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 240px;gap:14px;margin-top:12px}
 .checks{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px}
 .checks label{display:flex;gap:7px;align-items:center}
 .submit-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.table-wrap.tall{max-height:72vh;overflow:auto}
+table.wide{min-width:0;width:max-content;border-collapse:separate;border-spacing:0}
+table.wide td{font-size:13px} table.wide th{z-index:2}
+.w-stt{min-width:48px;width:48px} .w-url{min-width:260px;max-width:300px} .w-sm{min-width:130px;max-width:170px} .w-mid{min-width:190px;max-width:240px} .w-long{min-width:280px;max-width:340px}
+td.w-url a,td.w-mid a{word-break:break-all}
+.nowrap{white-space:nowrap} td.pre{white-space:pre-line}
+th.sticky,td.sticky{position:sticky;background:var(--surface);z-index:1} table.wide th.sticky{background:var(--sunken);z-index:3}
+.s1{left:0} .s2{left:48px;box-shadow:1px 0 0 var(--line)}
+tr.row:hover td.sticky{background:var(--sunken)}
+table.wide tr.row{cursor:default}
+td mark{background:#FFE9A8;color:inherit;border-radius:2px;padding:0 1px}
+.art a{display:block;color:var(--ink-2);font-size:12px;word-break:break-all}
 .note-box{white-space:pre-wrap;font-family:var(--font-mono);font-size:12.5px;line-height:1.6;padding:16px 18px;max-height:560px;overflow:auto;margin:0}
 .empty{padding:36px 20px;text-align:center;color:var(--ink-2)}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:9px 16px;border-radius:999px;font-size:13px;z-index:30;max-width:90vw}
@@ -340,16 +352,47 @@ function rowsFromText(text){
 }
 
 /* ========================================================= cau hinh mau === */
-const DEFAULTS = {
-  topicCore: ["điện mặt trời", "điện năng lượng mặt trời", "năng lượng mặt trời", "điện áp mái", "pin mặt trời", "tấm pin", "inverter", "biến tần", "solar", "đèn năng lượng mặt trời"],
-  topicRelated: ["năng lượng tái tạo", "năng lượng xanh", "năng lượng sạch", "điện gió", "điện sạch", "EVN", "hóa đơn tiền điện", "tiết kiệm điện", "net zero", "giảm phát thải", "tín chỉ carbon", "chuyển đổi xanh", "quy hoạch điện", "ESCO", "PPA", "lưu trữ năng lượng", "BESS", "trạm sạc"],
-  topicToxic: ["cá độ", "casino", "nổ hũ", "lô đề", "game bài", "cá cược", "nhà cái", "kèo nhà cái", "vay tiền nhanh", "vay nóng", "sex", "phim 18"],
-  tier1: ["vnexpress.net", "tuoitre.vn", "thanhnien.vn", "dantri.com.vn", "vietnamnet.vn", "nld.com.vn", "laodong.vn", "tienphong.vn", "znews.vn", "vtv.vn", "vov.vn", "vtcnews.vn", "cafef.vn", "cafebiz.vn", "vneconomy.vn", "baochinhphu.vn", "nhandan.vn", "sggp.org.vn", "plo.vn", "24h.com.vn", "soha.vn", "kenh14.vn", "danviet.vn", "baodautu.vn", "thesaigontimes.vn", "baogiaothong.vn", "suckhoedoisong.vn"],
-  tier2: ["1thegioi.vn", "congthuong.vn", "petrotimes.vn", "nangluongvietnam.vn", "kinhtemoitruong.vn", "moitruongvadothi.vn", "diendandoanhnghiep.vn", "nhipcaudautu.vn", "vietnamfinance.vn", "markettimes.vn", "baocantho.com.vn", "baovanhoa.vn", "baodansinh.vn", "nguoiduatin.vn", "thuonghieucongluan.com.vn", "doanhnghiephoinhap.vn", "tapchicongthuong.vn", "vietnambiz.vn", "theleader.vn"],
-  overTolerance: 3, checkScope: true, checkDest: true,
+const SOLAR = {
+  core: ["điện mặt trời", "điện năng lượng mặt trời", "năng lượng mặt trời", "điện áp mái", "pin mặt trời", "tấm pin", "inverter", "biến tần", "solar", "đèn năng lượng mặt trời"],
+  related: ["năng lượng tái tạo", "năng lượng xanh", "năng lượng sạch", "điện gió", "điện sạch", "EVN", "hóa đơn tiền điện", "tiết kiệm điện", "net zero", "giảm phát thải", "tín chỉ carbon", "chuyển đổi xanh", "quy hoạch điện", "ESCO", "PPA", "lưu trữ năng lượng", "BESS", "trạm sạc"],
 };
+/* Bo tu khoa nganh co san: nhan theo ten mien hoac theo tu khoa trong ke hoach. */
+const INDUSTRIES = [
+  {domains: ["techsouth.vn"], test: /mat troi|solar|nang luong|dien gio|inverter|pin luu tru/, ...SOLAR},
+];
+const DEFAULTS = {overTolerance: 3, checkScope: true, checkDest: true};
 function loadSavedCfg(){ try { const s = JSON.parse(localStorage.getItem("tlc.cfg") || "null"); return s && typeof s === "object" ? {...DEFAULTS, ...s} : {...DEFAULTS}; } catch { return {...DEFAULTS}; } }
-function saveCfg(c){ try { localStorage.setItem("tlc.cfg", JSON.stringify(c)); } catch {} }
+function saveCfg(c){ try { localStorage.setItem("tlc.cfg", JSON.stringify({overTolerance: c.overTolerance, checkScope: c.checkScope, checkDest: c.checkDest})); } catch {} }
+const cleanDomain = v => clean(v).toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[\/?#].*$/, "");
+const GENERIC = new Set(("công ty|giá|bảng giá|báo giá|giá rẻ|lắp|lắp đặt|thi công|dịch vụ|mua|bán|kinh nghiệm|chi phí|tại|uy tín|tốt nhất|tốt|top|giải pháp|loại nào|nào|là gì|rẻ|hợp lý|chuyên nghiệp|trọn gói|hệ thống|cho|của|và|ở|từ|nhà cung cấp|đơn vị|địa chỉ|ở đâu|review|đánh giá|so sánh|hướng dẫn|cách|nên|có|không|những|các|một|mới|nhất|hiện nay|2024|2025|2026").split("|"));
+/* Goi y tu khoa chu de tu domain + tu khoa ke hoach (cac cum tu lap lai o nhieu anchor). */
+function suggestTopics(domain, planRows){
+  const brand = looseKey(domain.split(".")[0]).replace(/\s/g, "");
+  const rows = (planRows || []).filter(r => !domain || hostOf(r.target_url).endsWith(domain));
+  const counts = new Map(), display = new Map();
+  for (const r of rows){
+    const words = clean(r.keyword).split(" ").filter(Boolean), keys = words.map(looseKey), low = words.map(w => w.toLowerCase().normalize("NFC"));
+    const seen = new Set();
+    for (let n = 2; n <= 4; n++) for (let i = 0; i + n <= words.length; i++){
+      const k = keys.slice(i, i + n);
+      if (GENERIC.has(low[i]) || GENERIC.has(low[i + n - 1])) continue;
+      if (brand && (k.join("").includes(brand) || brand.includes(k.join("")))) continue;
+      const key = k.join(" "); if (seen.has(key)) continue; seen.add(key);
+      counts.set(key, (counts.get(key) || 0) + 1);
+      if (!display.has(key)) display.set(key, words.slice(i, i + n).join(" ").toLowerCase());
+    }
+  }
+  /* chi giu cum day du: bo cum con neu cum dai hon chua no xuat hien cung so lan */
+  const freq = [...counts.entries()].filter(([, n]) => n >= 2);
+  const maximal = freq.filter(([k, n]) => !freq.some(([k2, n2]) => k2 !== k && n2 >= n && (" " + k2 + " ").includes(" " + k + " ")));
+  const hay = looseKey(maximal.map(x => x[0]).join(" ") + " " + rows.map(r => r.keyword).join(" "));
+  const ind = INDUSTRIES.find(x => x.domains.includes(domain)) || INDUSTRIES.find(x => x.test.test(hay));
+  const preset = ind ? ind.core.map(looseKey) : [];
+  const derived = maximal.filter(([k]) => !preset.some(p => (" " + p + " ").includes(" " + k + " ")))
+    .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, 10).map(([k]) => display.get(k));
+  const uniq = arr => { const m = new Map(); arr.forEach(v => { const k = looseKey(v); if (k && !m.has(k)) m.set(k, v); }); return [...m.values()]; };
+  return {core: uniq([...(ind ? ind.core : []), ...derived]), related: ind ? ind.related.slice() : [], industry: !!ind};
+}
 const splitList = s => String(s || "").split(/[\n,;]+/).map(clean).filter(Boolean);
 
 /* ============================================================ trang thai === */
@@ -359,14 +402,12 @@ const S = {db: null, user: null, comments: null, downloads: null, uid: null, can
   claude: "off"};
 
 const ACT = {
-  "GIỮ": {cls: "good", seg: "seg-good"}, "SỬA": {cls: "warn", seg: "seg-warn"},
-  "GỠ": {cls: "bad", seg: "seg-bad"}, "GỠ & BÙ": {cls: "bad", seg: "seg-bad"},
-  "GẮN LẠI / BÙ": {cls: "orange", seg: "seg-orange"}, "LOẠI KHỎI DANH SÁCH": {cls: "orange", seg: "seg-orange"},
-  "BỎ BỚT (dư)": {cls: "violet", seg: "seg-violet"}, "XÁC NHẬN LẠI": {cls: "info", seg: "seg-info"},
-  "KIỂM TRA TAY": {cls: "info", seg: "seg-info"}, "BỎ DÒNG TRÙNG": {cls: "", seg: "seg-mute"},
+  "GIỮ": {cls: "good", seg: "seg-good"}, "GỠ": {cls: "bad", seg: "seg-bad"}, "GỠ & BÙ": {cls: "bad", seg: "seg-bad"},
+  "THAY LINK ĐÍCH": {cls: "warn", seg: "seg-warn"}, "LOẠI KHỎI DANH SÁCH": {cls: "orange", seg: "seg-orange"},
+  "BỎ BỚT (dư)": {cls: "violet", seg: "seg-violet"}, "KIỂM TRA TAY": {cls: "info", seg: "seg-info"},
+  "BỎ DÒNG TRÙNG": {cls: "", seg: "seg-mute"}, "BÙ LINK": {cls: "orange", seg: "seg-orange"},
 };
-const ACT_ORDER = ["GỠ & BÙ", "GỠ", "GẮN LẠI / BÙ", "LOẠI KHỎI DANH SÁCH", "SỬA", "BỎ BỚT (dư)", "XÁC NHẬN LẠI", "KIỂM TRA TAY", "BỎ DÒNG TRÙNG", "GIỮ"];
-const SEV = {"GỠ": "bad", "THIẾU": "orange", "SỬA": "warn", "LƯU Ý": "", "THÔNG TIN": "info"};
+const ACT_ORDER = ["GỠ & BÙ", "GỠ", "THAY LINK ĐÍCH", "LOẠI KHỎI DANH SÁCH", "BỎ BỚT (dư)", "KIỂM TRA TAY", "BỎ DÒNG TRÙNG", "GIỮ"];
 const STATUS = {
   queued: {text: "Chờ chạy", cls: "info"}, running: {text: "Đang chạy", cls: "warn"},
   done: {text: "Xong", cls: "good"}, error: {text: "Lỗi", cls: "bad"},
@@ -460,56 +501,78 @@ function parseSummary(kind){
   return out;
 }
 function updateSubmit(){
-  const b = $("btn-submit"); if (!b) return;
-  const f = S.form, ok = f.plan && f.plan.rows && f.dep && f.dep.rows && !f.busy && S.db && S.canWrite !== false;
-  b.disabled = !ok;
   const d = $("target-domain");
-  if (d && !d.dataset.touched && f.plan && f.plan.rows){
-    const c = {}; f.plan.rows.forEach(r => { const h = hostOf(r.target_url); c[h] = (c[h] || 0) + 1; });
+  if (d && !d.dataset.touched && S.form.plan && S.form.plan.rows && !clean(d.value)){
+    const c = {}; S.form.plan.rows.forEach(r => { const h = hostOf(r.target_url); c[h] = (c[h] || 0) + 1; });
     d.value = Object.keys(c).sort((a, b2) => c[b2] - c[a])[0] || "";
   }
+  refreshTopics();
+  const b = $("btn-submit"); if (!b) return;
+  const f = S.form, dom = d ? cleanDomain(d.value) : "";
+  const ok = f.plan && f.plan.rows && f.dep && f.dep.rows && !f.busy && S.db && S.canWrite !== false && /\./.test(dom);
+  b.disabled = !ok;
+  const h = $("submit-hint");
+  if (h) h.textContent = !/\./.test(dom) ? "Nhập domain website kiểm tra để gửi." : "Thời gian chạy tùy số link: khoảng 2–3 giây mỗi bài báo.";
+}
+/* Tu dien lai 2 o tu khoa khi domain / ke hoach doi, tru khi nguoi dung da tu sua. */
+function refreshTopics(force){
+  const core = $("cfg-core"), rel = $("cfg-related"), d = $("target-domain"); if (!core || !rel || !d) return;
+  const dom = cleanDomain(d.value), key = dom + "|" + (S.form.plan && S.form.plan.rows ? S.form.plan.rows.length : 0);
+  if (!force && core.dataset.key === key) return;
+  const sug = suggestTopics(dom, S.form.plan && S.form.plan.rows);
+  if (force || !core.dataset.touched) core.value = sug.core.join("\n");
+  if (force || !rel.dataset.touched) rel.value = sug.related.join("\n");
+  core.dataset.key = key;
+  const n = $("topic-note");
+  if (n) n.textContent = !dom ? "Nhập domain để tự điền từ khóa." : sug.core.length
+    ? (sug.industry ? "Đã điền theo ngành của " + dom + " và các từ khóa trong kế hoạch." : "Đã điền từ các cụm từ lặp lại trong kế hoạch. Hãy bổ sung từ khóa cùng ngành nếu cần.")
+    : "Chưa đủ dữ liệu để gợi ý: tải kế hoạch lên hoặc tự nhập.";
 }
 function viewNew(){
   const cfg = loadSavedCfg();
-  const ta = (id, label, arr, hint) => el("div", {class: "field"}, el("label", {for: id}, label), el("textarea", {id, rows: 5}, arr.join("\n")), hint ? el("span", {class: "hint"}, hint) : null);
   const blocked = !S.db ? (S.dbState === "loading" ? "Đang kết nối kho dữ liệu của trang…" : "Trang chưa kết nối được kho dữ liệu nên chưa gửi được lượt kiểm tra. Hãy mở trang này trong Claude khi đã đăng nhập.")
     : (S.canWrite === false ? "Tài khoản của bạn chỉ có quyền xem trang này. Hãy nhờ chủ trang cấp quyền Contributor để gửi lượt kiểm tra." : "");
+  let timer;
+  const topicBox = (id, label, hint) => el("div", {class: "field"}, el("label", {for: id}, label),
+    el("textarea", {id, rows: 6, oninput: e => e.target.dataset.touched = "1"}), el("span", {class: "hint"}, hint));
+  setTimeout(() => refreshTopics(true), 0);
   return [
     el("div", {class: "page-head"}, el("div", null, el("h2", null, "Lượt kiểm tra mới"),
-      el("p", null, "Đưa vào kế hoạch đã gửi đối tác và danh sách link đối tác báo đã đi. Công cụ mở từng bài báo, đối chiếu với kế hoạch và đề xuất giữ, sửa, gỡ, bù hoặc bỏ bớt."))),
+      el("p", null, "Đưa vào kế hoạch đã gửi đối tác và danh sách link đối tác báo đã đi. Công cụ mở từng bài báo, tìm mọi link về domain kiểm tra và đề xuất giữ, gỡ, bù, thay link đích hoặc loại khỏi danh sách."))),
     blocked ? el("div", {class: "banner warn"}, el("div", {class: "grow"}, blocked)) : null,
     el("div", {class: "card card-pad"}, el("div", {class: "form-grid"},
       el("div", {class: "field"}, el("label", {for: "job-name"}, "Tên lượt kiểm tra"),
         el("input", {type: "text", id: "job-name", maxlength: 80, placeholder: "Ví dụ: Tech South – đợt textlink tháng 12", value: S.form.name, oninput: e => S.form.name = e.target.value})),
-      el("div", {class: "field"}, el("label", {for: "target-domain"}, "Site đích"),
-        el("input", {type: "text", id: "target-domain", placeholder: "Tự lấy từ URL đích trong kế hoạch", oninput: e => e.target.dataset.touched = "1"})))),
+      el("div", {class: "field"}, el("label", {for: "target-domain"}, "Domain website kiểm tra"),
+        el("input", {type: "text", id: "target-domain", placeholder: "vd: techsouth.vn", autocomplete: "off",
+          oninput: e => { e.target.dataset.touched = "1"; clearTimeout(timer); timer = setTimeout(updateSubmit, 400); }}),
+        el("span", {class: "hint"}, "Công cụ tìm mọi link trỏ về domain này trên bài, kể cả link khác với link đối tác báo.")))),
     el("div", {class: "form-grid"}, sourceBox("plan"), sourceBox("dep")),
-    el("div", {class: "card card-pad"}, el("details", {class: "cfg"},
-      el("summary", null, "Cấu hình chấm điểm (chủ đề, phân hạng báo, ngưỡng dư)"),
-      el("p", {class: "hint"}, "Mỗi dòng một mục. Bộ từ khóa mặc định dành cho ngành điện mặt trời: đổi lại khi kiểm tra cho ngành khác."),
+    el("div", {class: "card card-pad"},
+      el("h3", null, "Cấu hình kiểm tra"),
+      el("p", {class: "hint", id: "topic-note", style: "margin:4px 0 0"}, ""),
       el("div", {class: "cfg-grid"},
-        ta("cfg-core", "Từ khóa chủ đề lõi", cfg.topicCore, "Bài nhắc các từ này là đúng chủ đề."),
-        ta("cfg-related", "Từ khóa cùng ngành", cfg.topicRelated, "Liên quan vừa phải."),
-        ta("cfg-toxic", "Chủ đề cấm", cfg.topicToxic, "Bài chứa các từ này bị xếp sai chủ đề nghiêm trọng."),
-        ta("cfg-t1", "Đầu báo hạng 1 (báo lớn)", cfg.tier1),
-        ta("cfg-t2", "Đầu báo hạng 2 (chuyên ngành, địa phương)", cfg.tier2, "Đầu báo không có trong hai danh sách được tính hạng 3."),
+        topicBox("cfg-core", "Từ khóa chủ đề lõi", "Mỗi dòng một từ khóa. Bài nhắc các từ này trong tiêu đề, nội dung hoặc chuyên mục là khớp chủ đề."),
+        topicBox("cfg-related", "Từ khóa cùng ngành", "Mỗi dòng một từ khóa, có trọng số thấp hơn từ khóa lõi."),
         el("div", {class: "field"}, el("label", {for: "cfg-tol"}, "Số link dư được chấp nhận mỗi anchor"),
           el("input", {type: "number", id: "cfg-tol", min: 0, max: 50, value: cfg.overTolerance}),
-          el("span", {class: "hint"}, "Dư nhiều hơn số này thì đề nghị bỏ bớt link điểm thấp nhất."))),
+          el("span", {class: "hint"}, "Dư nhiều hơn số này thì đề nghị bỏ bớt."),
+          el("button", {class: "btn ghost", type: "button", style: "margin-top:10px;align-self:flex-start", onclick: () => {
+            $("cfg-core").dataset.touched = ""; $("cfg-related").dataset.touched = ""; refreshTopics(true); }}, "Gợi ý lại từ khóa"))),
       el("div", {class: "checks"},
         el("label", null, el("input", {type: "checkbox", id: "cfg-scope", checked: cfg.checkScope ? true : null}), "Dò phạm vi lặp (link có bị nhân bản ra nhiều trang không)"),
-        el("label", null, el("input", {type: "checkbox", id: "cfg-dest", checked: cfg.checkDest ? true : null}), "Bấm thử từng link đích")))),
+        el("label", null, el("input", {type: "checkbox", id: "cfg-dest", checked: cfg.checkDest ? true : null}), "Bấm thử từng link đích")),
+      el("p", {class: "hint", style: "margin:8px 0 0"}, "Bỏ tick thì công cụ bỏ qua hẳn việc đó (nhanh hơn).")),
     el("div", {class: "submit-row"},
       el("button", {class: "btn primary", id: "btn-submit", type: "button", disabled: true, onclick: submitJob}, "Gửi kiểm tra"),
-      el("span", {class: "hint", id: "submit-hint"}, "Thời gian chạy tùy số link: khoảng 2–3 giây mỗi bài báo.")),
+      el("span", {class: "hint", id: "submit-hint"}, "Nhập domain website kiểm tra để gửi.")),
   ];
 }
 function readCfg(){
-  const c = {topicCore: splitList($("cfg-core").value), topicRelated: splitList($("cfg-related").value), topicToxic: splitList($("cfg-toxic").value),
-    tier1: splitList($("cfg-t1").value), tier2: splitList($("cfg-t2").value),
+  const c = {topicCore: splitList($("cfg-core").value), topicRelated: splitList($("cfg-related").value),
     overTolerance: Math.max(0, parseInt($("cfg-tol").value, 10) || 0), checkScope: $("cfg-scope").checked, checkDest: $("cfg-dest").checked};
   saveCfg(c);
-  return {...c, tier3: [], targetDomain: clean($("target-domain").value).replace(/^https?:\/\//i, "").replace(/\/.*$/, "")};
+  return {...c, targetDomain: cleanDomain($("target-domain").value)};
 }
 async function submitJob(ev){
   const f = S.form; if (!S.db || !f.plan?.rows || !f.dep?.rows || f.busy) return;
@@ -558,7 +621,7 @@ async function ensureResults(id){
     let meta = null; const chunks = [];
     for (const d of snap.docs){ const x = d.data(); if (!x) continue; if (d.id === "meta") meta = x; else if (Array.isArray(x.checks)) chunks.push(x); }
     chunks.sort((a, b) => (a.idx || 0) - (b.idx || 0));
-    S.results[id] = {checks: chunks.flatMap(c => c.checks), meta: meta || {planStats: [], note: ""}};
+    S.results[id] = {checks: chunks.flatMap(c => c.checks), meta: meta || {planStats: []}};
   } catch { S.results[id] = {error: true}; }
   S.loadingResults[id] = false;
   if (S.view === "job" && S.current === id) go();
@@ -572,7 +635,7 @@ function viewJob(){
   const head = el("div", {class: "page-head"},
     el("div", null, el("h2", null, job.name || "Lượt kiểm tra"),
       el("p", null, [job.sample ? "Dữ liệu mẫu giả lập, dùng để xem cách đọc kết quả." : null,
-        job.targetDomain ? "Site đích: " + job.targetDomain : null, fmtDate(job.createdAt) ? "Tạo lúc " + fmtDate(job.createdAt) : null].filter(Boolean).join(" · "))),
+        (job.targetDomain || (job.config && job.config.targetDomain)) ? "Website kiểm tra: " + (job.targetDomain || job.config.targetDomain) : null, fmtDate(job.createdAt) ? "Tạo lúc " + fmtDate(job.createdAt) : null].filter(Boolean).join(" · "))),
     el("div", {class: "actions"},
       job.status === "done" && S.downloads && job.fileChunks ? el("button", {class: "btn", type: "button", onclick: e => downloadXlsx(job, e.currentTarget)}, "Tải báo cáo Excel") : null,
       !job.sample && S.canWrite !== false && S.db ? el("button", {class: "btn ghost danger", type: "button", onclick: e => confirmDelete(job, e.currentTarget)}, "Xóa lượt này") : null));
@@ -601,143 +664,149 @@ function waitingCard(job, st){
     el("p", {class: "hint mono", style: "margin-bottom:0"}, "Mã lượt: " + job.id));
 }
 function summaryBlock(job, res){
-  const s = job.summary || {}, diff = (s.valid || 0) - (s.planTotal || 0);
+  const s = job.summary || {};
   const kpi = (cls, v, label, small) => el("div", {class: "kpi " + cls}, el("b", {class: "num"}, String(v ?? 0)), el("span", null, label), small ? el("small", null, small) : null);
   const counts = {}; res.checks.forEach(c => counts[c.action] = (counts[c.action] || 0) + 1);
   const total = res.checks.length || 1;
-  const groups = [["Giữ", "seg-good", ["GIỮ"]], ["Sửa", "seg-warn", ["SỬA"]], ["Gỡ", "seg-bad", ["GỠ", "GỠ & BÙ"]],
-    ["Không có link", "seg-orange", ["GẮN LẠI / BÙ", "LOẠI KHỎI DANH SÁCH"]], ["Bỏ bớt", "seg-violet", ["BỎ BỚT (dư)"]],
-    ["Xác nhận / kiểm tra tay", "seg-info", ["XÁC NHẬN LẠI", "KIỂM TRA TAY"]], ["Dòng trùng", "seg-mute", ["BỎ DÒNG TRÙNG"]]]
-    .map(([name, seg, acts]) => ({name, seg, n: acts.reduce((a, k) => a + (counts[k] || 0), 0)})).filter(g => g.n);
+  const groups = ACT_ORDER.map(k => ({name: k, seg: (ACT[k] || {}).seg || "seg-mute", n: counts[k] || 0})).filter(g => g.n);
+  const rm = (s.remove || 0) + (s.removeReplace || 0);
   return [
     el("div", {class: "kpis"},
       kpi("accent", s.planTotal, "Link theo kế hoạch", (s.planRows || 0) + " dòng anchor"),
       kpi("", s.reported, "Đối tác báo đã đi", (s.uniqueArticles || 0) + " bài báo"),
-      kpi(diff < 0 ? "bad" : "good", s.valid, "Link hợp lệ", (diff >= 0 ? "+" : "") + diff + " so với kế hoạch"),
-      kpi(s.shortage ? "bad" : "good", s.shortage, "Cần bù"),
-      kpi(s.remove ? "bad" : "good", s.remove, "Cần gỡ"),
-      kpi(s.fix ? "warn" : "good", s.fix, "Cần sửa"),
-      kpi(s.readd ? "orange" : "good", s.readd, "Báo có, không có link"),
-      kpi(s.trim ? "violet" : "good", s.trim, "Dư, đề nghị bỏ"),
-      kpi(s.manual ? "info" : "good", s.manual, "Cần kiểm tra tay")),
+      kpi((s.fulfilled || 0) < (s.planTotal || 0) ? "warn" : "good", (s.fulfilled || 0) + "/" + (s.planTotal || 0), "Đạt theo kế hoạch", (s.valid || 0) + " link hợp lệ"),
+      kpi(s.shortage ? "bad" : "good", s.shortage, "Thiếu, cần bù", s.surplus ? "dư " + s.surplus + " link" : null),
+      kpi(rm ? "bad" : "good", rm, "Cần gỡ", s.removeReplace ? s.removeReplace + " gỡ & bù" : null),
+      kpi(s.replace ? "warn" : "good", s.replace, "Thay link đích"),
+      kpi(s.drop ? "orange" : "good", s.drop, "Loại khỏi danh sách"),
+      kpi(s.trim ? "violet" : "good", s.trim, "Dư, đề nghị bỏ bớt", "ngưỡng +" + (s.tolerance ?? 3) + "/anchor"),
+      kpi(s.manual ? "info" : "good", s.manual, "Kiểm tra tay")),
     el("div", {class: "split"},
       el("div", {class: "card card-pad"}, el("h3", null, "Kết luận"),
         el("ul", {class: "bullets"}, (job.conclusions || []).map(t => el("li", null, t)))),
       el("div", {class: "card card-pad"}, el("h3", null, "Đề xuất cho " + res.checks.length + " link"),
         el("div", {class: "bar", role: "img", "aria-label": groups.map(g => g.name + " " + g.n).join(", ")}, groups.map(g => el("i", {class: g.seg, style: "width:" + (g.n / total * 100) + "%"}))),
-        el("div", {class: "legend"}, groups.map(g => el("span", null, el("i", {class: g.seg}), g.name + " ", el("b", {class: "num"}, String(g.n))))),
-        s.indexUnknown ? el("p", {class: "hint", style: "margin:12px 0 0"}, `${s.indexUnknown} bài chưa xác nhận được index tự động: mở từng dòng và bấm “Kiểm tra trên Google”.`) : null)),
+        el("div", {class: "legend"}, groups.map(g => el("span", null, el("i", {class: g.seg}), g.name + " ", el("b", {class: "num"}, String(g.n))))))),
   ];
 }
 function tabsBlock(job, res){
-  const tabs = [["links", "Từng link"], ["plan", "Theo kế hoạch"], ["media", "Theo đầu báo"], ["note", "Gửi đối tác"]];
+  const nReq = (res.meta.requests || []).length;
+  const tabs = [["links", "Chi tiết từng link"], ["plan", "Theo kế hoạch"], ["partner", "Yêu cầu đối tác" + (nReq ? " (" + nReq + ")" : "")]];
+  if (!tabs.some(t => t[0] === S.tab)) S.tab = "links";
   const body = el("div", {style: "display:flex;flex-direction:column;gap:12px"});
-  const draw = () => body.replaceChildren(...(S.tab === "links" ? tabLinks(res, draw) : S.tab === "plan" ? tabPlan(res) : S.tab === "media" ? tabMedia(res) : tabNote(res)));
+  const draw = () => body.replaceChildren(...(S.tab === "links" ? tabLinks(res, draw) : S.tab === "plan" ? tabPlan(res) : tabPartner(job, res, draw)).filter(Boolean));
   const bar = el("div", {class: "tabs", role: "tablist"}, tabs.map(([k, label]) => el("button", {class: "tab", type: "button", role: "tab", "aria-selected": S.tab === k ? "true" : "false",
-    onclick: e => { S.tab = k; bar.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", "false")); e.currentTarget.setAttribute("aria-selected", "true"); draw(); }}, label)));
+    onclick: e => { S.tab = k; S.filter = "ALL"; S.q = ""; bar.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", "false")); e.currentTarget.setAttribute("aria-selected", "true"); draw(); }}, label)));
   draw();
   return el("div", {style: "display:flex;flex-direction:column;gap:12px"}, bar, body);
 }
+const stateCls = v => {
+  v = String(v || "");
+  if (!v) return null;
+  if (/^(200|Có|Đúng|Khớp chủ đề|dofollow$)/.test(v)) return "good";
+  if (/^(4|5|Lỗi|Không|nofollow|Redirect lòng vòng)/.test(v) || /sai|không khớp/i.test(v)) return "bad";
+  return "warn";
+};
+const pillOrDash = (v, cls) => v ? el("span", {class: "pill " + (cls === undefined ? stateCls(v) || "" : cls)}, v) : el("span", {class: "sub"}, "—");
+const textOrDash = v => v ? v : el("span", {class: "sub"}, "—");
+function markAnchor(full, anchor){
+  if (!full) return el("span", {class: "sub"}, "—");
+  const i = anchor ? full.indexOf(anchor) : -1;
+  return i < 0 ? full : el("span", null, full.slice(0, i), el("mark", null, anchor), full.slice(i + anchor.length));
+}
+/* 16 cot giong file Excel "Chi tiet tung link". */
+const LINK_COLS = [
+  ["stt", "STT", "w-stt sticky s1 num c", c => String(c.stt)],
+  ["url", "Link báo", "w-url sticky s2", c => el("div", {class: "art"}, el("b", null, c.domain || hostOf(c.url)), safeLink(c.url, pathOf(c.url)))],
+  ["http", "Mã HTTP", "c nowrap", c => pillOrDash(c.http)],
+  ["newUrl", "Link báo mới", "w-mid", c => c.newUrl ? safeLink(c.newUrl, hostOf(c.newUrl) + pathOf(c.newUrl), "mono") : el("span", {class: "sub"}, "—")],
+  ["action", "Đề xuất", "nowrap", c => actPill(c.action)],
+  ["todo", "Việc cần làm", "w-long pre", c => textOrDash(c.todo)],
+  ["hasLink", "Có link về site?", "c nowrap", c => pillOrDash(c.hasLink)],
+  ["placement", "Vị trí đặt link", "w-sm", c => textOrDash(c.placement)],
+  ["anchorFull", "Anchor thực tế trên trang", "w-long", c => markAnchor(c.anchorFull, c.anchor)],
+  ["anchor", "Anchor gắn link", "w-mid", c => c.anchor ? el("b", null, c.anchor) : el("span", {class: "sub"}, "—")],
+  ["target", "URL đích", "w-mid", c => c.target ? safeLink(c.target, hostOf(c.target) + pathOf(c.target), "mono") : el("span", {class: "sub"}, "—")],
+  ["planOk", "Đúng kế hoạch?", "w-sm", c => c.planOk ? el("div", null, pillOrDash(c.planOk, c.planOk === "Đúng" ? "good" : /kế hoạch$/.test(c.planOk) ? "warn" : "bad"),
+    c.planStt !== "" && c.planStt != null ? el("div", {class: "sub"}, "Dòng KH " + c.planStt) : null) : el("span", {class: "sub"}, "—")],
+  ["dest", "Trạng thái link đích", "c nowrap", c => pillOrDash(c.dest)],
+  ["rel", "Rel", "nowrap", c => pillOrDash(c.rel, /^nofollow/.test(c.rel || "") ? "bad" : /^dofollow/.test(c.rel || "") ? "good" : "warn")],
+  ["topic", "Nhận định chủ đề", "nowrap", c => pillOrDash(c.topic)],
+  ["issues", "Vấn đề phát hiện", "w-long pre", c => textOrDash(c.issues)],
+];
 function tabLinks(res, redraw){
   const counts = {}; res.checks.forEach(c => counts[c.action] = (counts[c.action] || 0) + 1);
   const q = looseKey(S.q);
   const list = res.checks.filter(c => (S.filter === "ALL" || c.action === S.filter) &&
-    (!q || looseKey([c.url, c.anchor, c.anchorReported, c.title, c.planKeyword].join(" ")).includes(q)));
+    (!q || looseKey([c.url, c.newUrl, c.anchorFull, c.anchor, c.target, c.todo, c.issues].join(" ")).includes(q)));
   const chip = (k, label, n) => el("button", {class: "chip", type: "button", "aria-pressed": S.filter === k ? "true" : "false", onclick: () => { S.filter = k; redraw(); }}, label, el("b", {class: "num"}, String(n)));
-  const search = el("input", {class: "search", type: "search", id: "q", placeholder: "Tìm theo link, anchor, tiêu đề…", value: S.q, "aria-label": "Tìm trong danh sách link"});
+  const search = el("input", {class: "search", type: "search", id: "q", placeholder: "Tìm theo link, anchor, URL đích…", value: S.q, "aria-label": "Tìm trong danh sách link"});
   search.addEventListener("input", () => { S.q = search.value; const pos = search.selectionStart; redraw(); const n = $("q"); if (n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } });
-  const tbody = el("tbody");
-  for (const c of list){
-    const key = c.stt + "|" + c.url, a = ACT[c.action] || {}, open = S.open.has(key);
-    const anchorCell = c.hasLink
-      ? [el("div", null, c.anchor || "(link ảnh, không có chữ)"), c.anchorStatus && c.anchorStatus !== "—" && c.anchorStatus !== "Khớp chính xác" ? el("div", {class: "strike"}, c.anchorStatus + (c.planKeyword ? " · kế hoạch: " + c.planKeyword : "")) : null]
-      : [el("span", {class: "sub"}, "Không tìm thấy link"), c.anchorReported ? el("div", {class: "sub"}, "Đối tác báo: " + c.anchorReported) : null];
-    const idxCls = c.index === "Đã index" ? "good" : (c.index === "Chưa index" || c.index === "Bị chặn index") ? "bad" : "";
-    const tr = el("tr", {class: "row s-" + (a.cls || "mute"), tabindex: 0, "aria-expanded": open ? "true" : "false"},
-      el("td", {class: "num c"}, c.stt),
-      el("td", {class: "art"}, el("b", null, c.domain), el("span", {title: c.url}, c.title || pathOf(c.url))),
-      el("td", null, actPill(c.action)),
-      el("td", {class: "c"}, el("span", {class: "pill " + (c.http === "200" ? "good" : /^(4|5|Lỗi)/.test(c.http) ? "bad" : "warn")}, c.http.length > 12 ? "Lỗi" : c.http)),
-      el("td", null, el("span", {class: "pill " + idxCls}, c.index || "—")),
-      el("td", null, anchorCell),
-      el("td", null, c.placement || el("span", {class: "sub"}, "—"), c.scope && /Nhân bản|Sitewide/.test(c.scope) ? el("div", {class: "strike"}, c.scope) : null),
-      el("td", {class: "num c"}, c.topicScore == null ? "—" : String(c.topicScore)),
-      el("td", {class: "num c"}, c.quality == null ? "—" : el("span", null, el("b", null, String(c.quality)), " ", el("span", {class: "sub"}, c.grade))));
-    const toggle = () => { open ? S.open.delete(key) : S.open.add(key); redraw(); };
-    tr.addEventListener("click", e => { if (!e.target.closest("a")) toggle(); });
-    tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); toggle(); } });
-    tbody.append(tr);
-    if (open) tbody.append(el("tr", {class: "detail"}, el("td", {colspan: 9}, detail(c))));
-  }
-  if (!list.length) tbody.append(el("tr", null, el("td", {colspan: 9, class: "empty"}, "Không có link nào khớp bộ lọc.")));
+  const tbody = el("tbody", null, list.map(c => el("tr", {class: "row s-" + ((ACT[c.action] || {}).cls || "mute")}, LINK_COLS.map(([, , cls, f]) => el("td", {class: cls}, f(c))))));
+  if (!list.length) tbody.append(el("tr", null, el("td", {colspan: LINK_COLS.length, class: "empty"}, "Không có link nào khớp bộ lọc.")));
   return [
     el("div", {class: "toolbar"}, chip("ALL", "Tất cả", res.checks.length), ACT_ORDER.filter(k => counts[k]).map(k => chip(k, k, counts[k])), search),
-    el("div", {class: "table-wrap"}, el("table", null, el("thead", null, el("tr", null,
-      el("th", {class: "c"}, "#"), el("th", null, "Bài báo"), el("th", null, "Đề xuất"), el("th", {class: "c"}, "HTTP"), el("th", null, "Index"),
-      el("th", null, "Anchor trên trang"), el("th", null, "Vị trí"), el("th", {class: "c", title: "Mức liên quan chủ đề, thang 100"}, "Chủ đề"), el("th", {class: "c", title: "Điểm chất lượng, thang 100"}, "Điểm"))), tbody)),
-    el("p", {class: "hint", style: "margin:0"}, "Bấm vào một dòng để xem đầy đủ: URL đích, ngữ cảnh quanh link, căn cứ chấm chủ đề và việc cần làm."),
+    el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null, LINK_COLS.map(([, label, cls]) => el("th", {class: cls.replace(/\b(pre|num)\b/g, "")}, label)))), tbody)),
+    el("p", {class: "hint", style: "margin:0"}, `Hiển thị ${list.length}/${res.checks.length} link, đủ 16 cột như file Excel. Kéo ngang bảng để xem các cột bên phải; cột STT và Link báo luôn giữ cố định.`),
   ];
-}
-function detail(c){
-  const dl = (title, pairs) => el("div", null, el("h4", null, title), el("dl", null, pairs.filter(p => p && p[1] != null && p[1] !== "").flatMap(([k, v]) => [el("dt", null, k), el("dd", null, v)])));
-  const ctx = c.hasLink ? el("span", {class: "ctx"}, c.before ? "…" + c.before + " " : "", el("mark", null, c.anchor || "(ảnh)"), c.after ? " " + c.after + "…" : "") : null;
-  return el("div", null,
-    c.actionDetail ? el("div", {class: "todo"}, el("strong", null, "Việc cần làm: "), c.actionDetail) : null,
-    el("div", {class: "dgrid", style: c.actionDetail ? "margin-top:12px" : null},
-      dl("Bài báo", [["Link", safeLink(c.url, null, "mono")], ["Đầu báo", c.domain + " · " + c.tierLabel], ["Chuyên mục", c.category],
-        ["Mã HTTP", c.http + (c.chain && c.chain !== c.http ? " (chuỗi: " + c.chain + ")" : "")], c.finalUrl ? ["Chuyển tới", safeLink(c.finalUrl, null, "mono")] : null,
-        ["Index", [c.index, c.indexDetail ? " · " + c.indexDetail : "", " ", safeLink(c.indexQuery, "Kiểm tra trên Google")]]]),
-      dl("Link và anchor", [["Anchor trên trang", c.anchor], ["Đối tác báo", c.anchorReported], ["Theo kế hoạch", c.planKeyword ? c.planKeyword + " (dòng " + c.planStt + ")" : "Không khớp dòng nào"],
-        ["Kết quả anchor", c.anchorStatus + (c.anchorSim != null ? " · giống " + c.anchorSim + "%" : "")],
-        ["URL đích", c.target ? safeLink(c.target, null, "mono") : ""], c.targetOk === false && c.planTarget ? ["Kế hoạch trỏ", safeLink(c.planTarget, null, "mono")] : null,
-        ["Bấm thử", c.destNote], ["Thuộc tính", c.rel + (c.relRaw ? " (rel=\"" + c.relRaw + "\")" : "")]]),
-      dl("Vị trí và ngữ cảnh", [["Vị trí", c.placement], ["Khối HTML", c.placementPath ? el("span", {class: "mono"}, c.placementPath) : ""], ["Quanh link", ctx],
-        ["So kịch bản", c.contextStatus !== "—" ? c.contextStatus : ""], ["Độ tự nhiên", c.natural !== "—" ? c.natural : ""], ["Phạm vi lặp", c.scope ? c.scope + (c.scopeDetail ? " · " + c.scopeDetail : "") : ""]]),
-      dl("Chủ đề và chất lượng", [["Chủ đề", c.topicScore != null ? c.topicLabel + " · " + c.topicScore + "/100" : ""], ["Căn cứ", c.topicExplain],
-        ["Link ra ngoài", c.outbound != null ? c.outbound + " link dofollow trong thân bài" : ""], ["Điểm chất lượng", c.quality != null ? c.quality + "/100 · hạng " + c.grade : ""]])),
-    c.issues && c.issues.length ? el("ul", {class: "issues"}, c.issues.map(i => el("li", null, el("span", {class: "pill " + (SEV[i.sev] ?? "")}, i.sev), el("span", null, i.text)))) : null);
 }
 function tabPlan(res){
   const rows = res.meta.planStats || [];
-  const cls = s => /^THIẾU/.test(s) ? "bad" : /cần bỏ bớt/.test(s) ? "violet" : /^DƯ|^CHỜ/.test(s) ? "warn" : "good";
+  const cls = s => /^Thiếu/.test(s) ? "bad" : /bỏ bớt/.test(s) ? "violet" : /^Dư/.test(s) ? "warn" : "good";
   const n = (v, bad) => el("td", {class: "num c"}, v ? el("b", {style: bad ? "color:var(--" + bad + ")" : null}, String(v)) : el("span", {class: "sub"}, "0"));
-  return [el("div", {class: "table-wrap"}, el("table", null, el("thead", null, el("tr", null,
-      el("th", {class: "c"}, "#"), el("th", null, "Kịch bản: mô tả trước · anchor · mô tả sau"), el("th", null, "URL đích"), el("th", {class: "c"}, "Kế hoạch"), el("th", {class: "c"}, "Hợp lệ"),
-      el("th", {class: "c"}, "Phải gỡ"), el("th", {class: "c"}, "Chưa gắn"), el("th", {class: "c"}, "Cần sửa"), el("th", {class: "c"}, "Thiếu"), el("th", {class: "c"}, "Dư"), el("th", null, "Kết luận"), el("th", null, "Yêu cầu đối tác"))),
+  const sub = v => v ? v : el("span", {class: "sub"}, "—");
+  return [el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null,
+      el("th", {class: "c"}, "STT"), el("th", null, "Mô tả trước"), el("th", null, "Từ khóa"), el("th", null, "Mô tả sau"), el("th", null, "URL đích"),
+      el("th", {class: "c"}, "Kế hoạch"), el("th", {class: "c"}, "Thực tế"), el("th", {class: "c"}, "Hợp lệ"), el("th", {class: "c"}, "Gỡ"), el("th", {class: "c"}, "Thiếu"), el("th", {class: "c"}, "Dư"), el("th", null, "Kết luận"))),
     el("tbody", null, rows.map(r => el("tr", null,
-      el("td", {class: "num c"}, r.stt),
-      el("td", null, r.before ? el("span", {class: "sub"}, r.before + " ") : null, el("b", null, r.keyword), r.after ? el("span", {class: "sub"}, " " + r.after) : null, r.dofollow === false ? el("div", {class: "sub"}, "nofollow") : null),
-      el("td", {class: "mono", style: "min-width:150px;max-width:220px;word-break:break-all"}, safeLink(r.target, pathOf(r.target))),
-      el("td", {class: "num c"}, String(r.qty)), el("td", {class: "num c"}, el("b", null, String(r.valid))),
-      n(r.remove, "bad"), n(r.notPlaced, "orange"), n(r.fix, "warn"), n(r.shortage, "bad"), n(r.surplus, "violet"),
-      el("td", null, el("span", {class: "pill " + cls(r.status)}, r.status)), el("td", null, r.request || el("span", {class: "sub"}, "—")))))))];
+      el("td", {class: "num c"}, String(r.stt)), el("td", {class: "w-sm"}, sub(r.before)), el("td", {class: "w-mid"}, el("b", null, r.keyword)), el("td", {class: "w-sm"}, sub(r.after)),
+      el("td", {class: "w-mid"}, safeLink(r.target, hostOf(r.target) + pathOf(r.target), "mono")),
+      el("td", {class: "num c"}, String(r.qty)), el("td", {class: "num c"}, String(r.actual ?? 0)), el("td", {class: "num c"}, el("b", null, String(r.valid ?? 0))),
+      n(r.remove, "bad"), n(r.shortage, "bad"), n(r.surplus, "violet"),
+      el("td", {class: "w-mid"}, el("span", {class: "pill " + cls(r.status)}, r.status))))))),
+    el("p", {class: "hint", style: "margin:0"}, "Thực tế: số link đối tác đã đi cho anchor này. Hợp lệ: số link được giữ. Thiếu = Kế hoạch − Hợp lệ (đối tác cần bù). Dư vượt ngưỡng thì đề nghị bỏ bớt.")];
 }
-function tabMedia(res){
-  const by = {};
-  for (const c of res.checks){ const d = by[c.domain] || (by[c.domain] = {domain: c.domain, tier: c.tierLabel, n: 0, keep: 0, fix: 0, rm: 0, q: [], t: [], pl: {}, flags: new Set()});
-    d.n++; if (c.action === "GIỮ") d.keep++; if (c.action === "SỬA") d.fix++; if (c.action === "GỠ" || c.action === "GỠ & BÙ") d.rm++;
-    if (c.quality != null) d.q.push(c.quality); if (c.topicScore != null) d.t.push(c.topicScore);
-    if (c.placement) d.pl[c.placement] = (d.pl[c.placement] || 0) + 1;
-    (c.issues || []).forEach(i => { if (i.code === "REPLICATED") d.flags.add("link bị nhân bản nhiều trang"); if (i.code === "MANY_OUTBOUND" || i.code === "LINK_BLOCK") d.flags.add("có dấu hiệu bán link đại trà"); }); }
-  const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null;
-  const rows = Object.values(by).sort((a, b) => b.n - a.n || a.domain.localeCompare(b.domain));
-  return [el("div", {class: "table-wrap"}, el("table", null, el("thead", null, el("tr", null,
-      el("th", null, "Đầu báo"), el("th", null, "Phân hạng"), el("th", {class: "c"}, "Số link"), el("th", {class: "c"}, "Giữ"), el("th", {class: "c"}, "Sửa"), el("th", {class: "c"}, "Gỡ"),
-      el("th", {class: "c"}, "Điểm TB"), el("th", {class: "c"}, "Chủ đề TB"), el("th", null, "Vị trí hay gặp"), el("th", null, "Nhận xét"))),
-    el("tbody", null, rows.map(d => { const q = avg(d.q), place = Object.keys(d.pl).sort((a, b) => d.pl[b] - d.pl[a])[0] || "";
-      const remark = [q == null ? null : q >= 70 ? "Nên ưu tiên giữ" : q >= 50 ? "Chất lượng trung bình" : "Chất lượng thấp, cân nhắc không dùng lại", d.rm && d.rm === d.n ? "toàn bộ link phải gỡ" : null, ...d.flags].filter(Boolean).join("; ");
-      return el("tr", null, el("td", null, el("b", null, d.domain)), el("td", null, d.tier), el("td", {class: "num c"}, String(d.n)), el("td", {class: "num c"}, String(d.keep)),
-        el("td", {class: "num c"}, String(d.fix)), el("td", {class: "num c"}, d.rm ? el("b", {style: "color:var(--bad)"}, String(d.rm)) : "0"),
-        el("td", {class: "num c"}, q == null ? "—" : String(q)), el("td", {class: "num c"}, avg(d.t) == null ? "—" : String(avg(d.t))), el("td", null, place), el("td", null, remark || el("span", {class: "sub"}, "—"))); })))),
-    el("p", {class: "hint", style: "margin:0"}, "Phân hạng đầu báo lấy từ danh sách trong phần cấu hình khi tạo lượt kiểm tra, công cụ không tự đo độ uy tín.")];
+const REQ_ORDER = ["GỠ & BÙ", "BÙ LINK", "GỠ", "THAY LINK ĐÍCH", "LOẠI KHỎI DANH SÁCH", "BỎ BỚT (dư)"];
+const REQ_HEAD = ["#", "Loại yêu cầu", "Link báo", "Anchor", "URL đích", "Việc cần làm", "Lý do"];
+const reqRow = r => [r.n, r.kind, r.article, r.anchor, r.target, r.todo, r.reason];
+function tabPartner(job, res, redraw){
+  const reqs = res.meta.requests;
+  if (!reqs) return [el("div", {class: "card empty"}, "Lượt này chạy bằng phiên bản cũ nên chưa có bảng yêu cầu. Hãy tạo lại lượt kiểm tra để có bảng.")];
+  if (!reqs.length) return [el("div", {class: "card empty"}, "Không có yêu cầu nào cần gửi đối tác: mọi link đều đạt.")];
+  const counts = {}; reqs.forEach(r => counts[r.kind] = (counts[r.kind] || 0) + 1);
+  const list = reqs.filter(r => S.filter === "ALL" || r.kind === S.filter);
+  const chip = (k, label, n) => el("button", {class: "chip", type: "button", "aria-pressed": S.filter === k ? "true" : "false", onclick: () => { S.filter = k; redraw(); }}, label, el("b", {class: "num"}, String(n)));
+  const link = u => /^https?:/i.test(u || "") ? safeLink(u, hostOf(u) + pathOf(u), "mono") : textOrDash(u);
+  return [
+    el("div", {class: "toolbar"},
+      S.downloads ? el("button", {class: "btn primary", type: "button", onclick: e => downloadPartner(job, reqs, e.currentTarget)}, "Tải file Excel gửi đối tác") : null,
+      el("button", {class: "btn", type: "button", onclick: async () => {
+        const tsv = [REQ_HEAD, ...reqs.map(reqRow)].map(r => r.map(v => String(v ?? "").replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n");
+        try { await navigator.clipboard.writeText(tsv); toast("Đã sao chép bảng, dán thẳng vào Excel hoặc Google Sheets."); } catch { toast("Trình duyệt không cho sao chép, hãy dùng nút tải Excel."); } }}, "Sao chép bảng"),
+      el("span", {class: "hint"}, "Cùng định dạng với sheet “Yêu cầu đối tác” trong báo cáo Excel.")),
+    el("div", {class: "toolbar"}, chip("ALL", "Tất cả", reqs.length), REQ_ORDER.filter(k => counts[k]).map(k => chip(k, k, counts[k]))),
+    el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null, REQ_HEAD.map((h, i) => el("th", {class: i === 0 ? "c" : null}, h)))),
+      el("tbody", null, list.map(r => el("tr", {class: "row s-" + ((ACT[r.kind] || {}).cls || "mute")},
+        el("td", {class: "num c"}, String(r.n)), el("td", {class: "nowrap"}, actPill(r.kind)), el("td", {class: "w-url"}, link(r.article)),
+        el("td", {class: "w-mid"}, textOrDash(r.anchor)), el("td", {class: "w-mid"}, link(r.target)),
+        el("td", {class: "w-long pre"}, textOrDash(r.todo)), el("td", {class: "w-long pre"}, textOrDash(r.reason))))))),
+  ];
 }
-function tabNote(res){
-  const note = res.meta.note || "";
-  return [el("div", {class: "toolbar"}, el("button", {class: "btn primary", type: "button", onclick: async () => {
-      try { await navigator.clipboard.writeText(note); toast("Đã sao chép nội dung gửi đối tác."); }
-      catch { const r = document.createRange(); r.selectNodeContents($("note")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Đã bôi đen nội dung, nhấn Ctrl+C để sao chép."); } }}, "Sao chép toàn bộ"),
-      el("span", {class: "hint"}, "Dán được vào email hoặc Zalo. Hãy đọc lại trước khi gửi.")),
-    el("div", {class: "card"}, el("pre", {class: "note-box", id: "note"}, note || "Chưa có nội dung."))];
+async function downloadPartner(job, reqs, btn){
+  btn.disabled = true;
+  try {
+    const dom = job.targetDomain || (job.config && job.config.targetDomain) || "";
+    const aoa = [["Yêu cầu điều chỉnh textlink báo" + (dom ? " – " + dom : "")], [(job.name || "") + (fmtDate(job.createdAt) ? " · " + fmtDate(job.createdAt) : "")], [], REQ_HEAD, ...reqs.map(reqRow)];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!cols"] = [5, 18, 48, 32, 42, 52, 52].map(wch => ({wch}));
+    ws["!autofilter"] = {ref: "A4:G" + (4 + reqs.length)};
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Yêu cầu đối tác");
+    const data = XLSX.write(wb, {bookType: "xlsx", type: "array"});
+    const slug = stripAccents(job.name || "doi-tac").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "doi-tac";
+    await S.downloads.save({filename: "yeu-cau-doi-tac-" + slug + ".xlsx", data: new Blob([data], {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})});
+    toast("Đã lưu file yêu cầu đối tác.");
+  } catch (e){ if (!e || e.code !== "declined") toast("Chưa tải được file. Hãy thử lại."); }
+  btn.disabled = false;
 }
 
 /* ===================================================== tai Excel / xoa === */

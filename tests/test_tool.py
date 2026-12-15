@@ -12,7 +12,7 @@ from dump_demo import run  # noqa: E402
 from tlcheck.config import load_config  # noqa: E402
 from tlcheck.extractor import (PL_FOOTER, PL_IN_LINE, PL_IN_TEXT, PL_SIDEBAR,  # noqa: E402
                                parse_page)
-from tlcheck.loader import load_deployed, load_plan  # noqa: E402
+from tlcheck.loader import PlanRow, load_deployed, load_plan  # noqa: E402
 from tlcheck.textnorm import norm_url, registrable_domain, similarity, url_key  # noqa: E402
 
 
@@ -94,21 +94,21 @@ def _one(by_dom, domain, i=0):
 
 @pytest.mark.parametrize("domain,idx,action,code", [
     ("kinhtemoitruong.vn", 0, "GIỮ", None),
-    ("baodansinh.vn", 0, "GỠ & BÙ", "HTTP_404"),
-    ("petrotimes.vn", 0, "SỬA", "WRONG_ANCHOR"),
-    ("vietnamfinance.vn", 0, "SỬA", "NOFOLLOW"),
-    ("theleader.vn", 0, "SỬA", "WRONG_TARGET"),
-    ("markettimes.vn", 0, "GẮN LẠI / BÙ", "NO_LINK"),
+    ("baodansinh.vn", 0, "LOẠI KHỎI DANH SÁCH", "HTTP_4XX"),
+    ("petrotimes.vn", 0, "GỠ & BÙ", "WRONG_ANCHOR"),
+    ("vietnamfinance.vn", 0, "GỠ & BÙ", "NOFOLLOW"),
+    ("theleader.vn", 0, "THAY LINK ĐÍCH", "WRONG_TARGET"),
+    ("markettimes.vn", 0, "LOẠI KHỎI DANH SÁCH", "NO_LINK"),
     ("keobong88.vn", 0, "GỠ", "TOPIC_TOXIC"),
     ("diendandoanhnghiep.vn", 0, "GỠ & BÙ", "NOINDEX"),
-    ("vietnambiz.vn", 0, "GỠ", "REDIRECTED"),
+    ("vietnambiz.vn", 0, "LOẠI KHỎI DANH SÁCH", "NO_LINK"),
     ("tapchicongthuong.vn", 0, "GỠ & BÙ", "HIDDEN"),
     ("tintuctonghop24h.vn", 0, "GỠ", "TOPIC_OFF"),
-    ("tintuctonghop24h.vn", 1, "GỠ & BÙ", "NOT_INDEXED"),
-    ("baodautu.vn", 0, "XÁC NHẬN LẠI", "OFF_PLAN"),
-    ("cafef.vn", 0, "KIỂM TRA TAY", "HTTP_BLOCKED"),
-    ("vneconomy.vn", 0, "KIỂM TRA TAY", "NO_LINK_JS"),
-    ("nangluongvietnam.vn", 1, "GIỮ", "REDIRECT_MOVED"),
+    ("tintuctonghop24h.vn", 1, "GỠ & BÙ", "TOPIC_OFF"),
+    ("baodautu.vn", 0, "GỠ", "OFF_PLAN"),
+    ("cafef.vn", 0, "LOẠI KHỎI DANH SÁCH", "HTTP_4XX"),
+    ("vneconomy.vn", 0, "LOẠI KHỎI DANH SÁCH", "NO_LINK"),
+    ("nangluongvietnam.vn", 1, "GIỮ", "REDIRECT"),
 ])
 def test_demo_verdicts(demo, domain, idx, action, code):
     c = _one(demo[5], domain, idx)
@@ -119,21 +119,21 @@ def test_demo_verdicts(demo, domain, idx, action, code):
 
 def test_demo_quantities(demo):
     stats = demo[3]
-    assert stats["1"].shortage == 1                       # 1 dat + 1 bai 404
-    assert stats["2"].shortage == 0 and stats["2"].need_fix == 1
-    assert stats["3"].shortage == 1 and stats["3"].not_placed == 1
+    assert stats["1"].shortage == 1                         # 1 dat + 1 bai 404 (loai)
+    assert stats["2"].shortage == 1 and stats["2"].to_remove == 1   # sai anchor -> go & bu
+    assert stats["3"].shortage == 2
     assert stats["4"].shortage == 1 and stats["4"].to_remove == 2
-    assert stats["5"].surplus == 1 and stats["5"].trim == 0  # du 1 -> chap nhan
+    assert stats["5"].surplus == 1 and stats["5"].trim == 0 and stats["5"].replace == 1
     assert stats["6"].surplus == 4 and stats["6"].trim == 4  # du 4 (>3) -> bo bot
     assert stats["7"].surplus == 2 and stats["7"].trim == 0  # du 2 -> chap nhan
-    assert stats["8"].shortage == 2 and stats["8"].to_remove == 3
+    assert stats["8"].shortage == 2 and stats["8"].to_remove == 2
 
 
 def test_trim_keeps_best_quality(demo):
     checks = demo[2]
-    p6 = [c for c in checks if c.plan is not None and c.plan.stt == "6" and c.counts_as_delivered]
-    kept = [c for c in p6 if c.action == "GIỮ"]
-    trimmed = [c for c in p6 if c.action == "BỎ BỚT (dư)"]
+    row6 = [c for c in checks if c.plan is not None and c.plan.stt == "6" and c.counts_as_delivered]
+    kept = [c for c in row6 if c.action == "GIỮ"]
+    trimmed = [c for c in row6 if c.action == "BỎ BỚT (dư)"]
     assert len(kept) == 2 and len(trimmed) == 4
     assert min(c.quality for c in kept) >= max(c.quality for c in trimmed)
 
@@ -146,16 +146,59 @@ def test_duplicate_and_scope(demo):
     assert _one(by_dom, "1thegioi.vn").link.placement == PL_SIDEBAR
 
 
+def test_columns_follow_three_steps(demo):
+    from tlcheck.report import link_fields
+    by_dom = demo[5]
+    gone = link_fields(_one(by_dom, "baodansinh.vn"))
+    assert gone["http"] == "404" and gone["action"] == "LOẠI KHỎI DANH SÁCH"
+    assert not any(gone[k] for k in ("hasLink", "placement", "anchor", "target", "planOk", "dest", "rel", "topic"))
+    nolink = link_fields(_one(by_dom, "markettimes.vn"))
+    assert nolink["hasLink"] == "Không" and not nolink["anchor"]
+    moved = link_fields(_one(by_dom, "nangluongvietnam.vn", 1))
+    assert moved["http"].startswith("301") and moved["newUrl"].startswith("https://")
+    ok = link_fields(_one(by_dom, "kinhtemoitruong.vn"))
+    assert ok["planOk"] == "Đúng" and ok["dest"] == "200" and ok["rel"] == "dofollow"
+    assert ok["topic"] == "Khớp chủ đề" and ok["hasLink"] == "Có"
+    wrong = link_fields(_one(by_dom, "petrotimes.vn"))
+    assert "Anchor không khớp" in wrong["planOk"]
+    tgt = link_fields(_one(by_dom, "theleader.vn"))
+    assert tgt["planOk"] == "URL đích sai" and "esco-la-gi" in tgt["todo"]
+
+
+def test_partner_requests(demo):
+    from tlcheck.reconcile import partner_requests
+    reqs = partner_requests(demo[2], list(demo[3].values()))
+    kinds = [r.kind for r in reqs]
+    assert kinds.count("GỠ & BÙ") == 5 and kinds.count("BÙ LINK") == 2
+    assert "KIỂM TRA TAY" not in kinds and "GIỮ" not in kinds
+    topup = [r for r in reqs if r.kind == "BÙ LINK"]
+    assert all(r.target.startswith("https://techsouth.vn/") and r.anchor for r in topup)
+
+
 def test_reports_written(demo, tmp_path):
-    from tlcheck.report import write_excel, write_partner_note
-    import openpyxl
-    cfg, plan, checks, stats, sm, _ = demo
+    from openpyxl import load_workbook
+    from tlcheck.report import write_excel, write_partner_excel
+    cfg, plan, checks, stats, sm = demo[:5]
     x = write_excel(tmp_path / "r.xlsx", checks, list(stats.values()), sm, cfg)
-    n = write_partner_note(tmp_path / "r.md", checks, list(stats.values()), sm, cfg)
-    wb = openpyxl.load_workbook(x)
-    assert wb.sheetnames[:3] == ["Tổng quan", "Chi tiết link", "Đối chiếu kế hoạch"]
-    assert wb["Chi tiết link"].max_row == len(checks) + 1
-    assert "Tổng hợp số lượng cần bù" in n.read_text(encoding="utf-8")
+    n = write_partner_excel(tmp_path / "p.xlsx", checks, list(stats.values()), cfg)
+    wb = load_workbook(x)
+    assert wb.sheetnames == ["Tổng quan", "Chi tiết từng link", "Theo kế hoạch", "Yêu cầu đối tác"]
+    assert wb["Chi tiết từng link"].max_row == len(checks) + 1
+    head = [c.value for c in wb["Theo kế hoạch"][1]]
+    assert head[-7:] == ["Kế hoạch", "Thực tế", "Hợp lệ", "Gỡ", "Thiếu", "Dư", "Kết luận"]
+    pw = load_workbook(n)["Yêu cầu đối tác"]
+    assert [c.value for c in pw[4]][1:] == ["Loại yêu cầu", "Link báo", "Anchor", "URL đích", "Việc cần làm", "Lý do"]
+
+
+def test_context_must_match_word_for_word():
+    from tlcheck.analyzer import Analyzer
+    from tlcheck.extractor import FoundLink
+    p = PlanRow(stt="1", desc_before="Bảng giá", keyword="Lắp điện", desc_after="tại Tech South",
+                dofollow=True, target_url="https://techsouth.vn/a/", qty=1)
+    good = FoundLink(anchor="Lắp điện", context_before="Xem ngay bảng giá:", context_after="tại Tech South nhé")
+    bad = FoundLink(anchor="Lắp điện", context_before="Chi phí", context_after="tại Tech South")
+    assert Analyzer._context_ok(good, p) is True
+    assert Analyzer._context_ok(bad, p) is False
 
 
 def test_textlink_block_items_have_own_context():

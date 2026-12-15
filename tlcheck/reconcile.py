@@ -4,24 +4,28 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .analyzer import (AN_EXACT, AN_PARTIAL, LinkCheck, SEV_FIX, SEV_MISSING, SEV_REMOVE)
+from .analyzer import (AN_EXACT, AN_PARTIAL, LinkCheck, SEV_GONE, SEV_MANUAL, SEV_REMOVE, SEV_REPLACE)
 from .config import Config
 from .extractor import (PL_ADS, PL_BOX, PL_FOOTER, PL_HEADER, PL_IN_BOX, PL_IN_LINE, PL_IN_TEXT,
                         PL_OTHER, PL_SIDEBAR)
 from .indexing import IDX_UNKNOWN, IDX_YES
 from .loader import PlanRow
 from .scope import SC_SITEWIDE
+from .textnorm import clean_space
 
 ACT_KEEP = "GIỮ"
-ACT_FIX = "SỬA"
 ACT_REMOVE = "GỠ"
 ACT_REMOVE_REPLACE = "GỠ & BÙ"
-ACT_READD = "GẮN LẠI / BÙ"
+ACT_REPLACE_TARGET = "THAY LINK ĐÍCH"
 ACT_DROP = "LOẠI KHỎI DANH SÁCH"
-ACT_TRIM = "BỎ BỚT (dư)"
-ACT_CONFIRM = "XÁC NHẬN LẠI"
-ACT_DUP = "BỎ DÒNG TRÙNG"
 ACT_MANUAL = "KIỂM TRA TAY"
+ACT_TRIM = "BỎ BỚT (dư)"
+ACT_DUP = "BỎ DÒNG TRÙNG"
+REQ_TOPUP = "BÙ LINK"
+# ten cu
+ACT_FIX = ACT_REPLACE_TARGET
+ACT_READD = ACT_DROP
+ACT_CONFIRM = ACT_REMOVE
 
 _PLACE_PTS = {PL_IN_TEXT: 20, PL_IN_LINE: 15, PL_IN_BOX: 12, PL_BOX: 10, PL_SIDEBAR: 9,
               PL_ADS: 8, PL_OTHER: 7, PL_HEADER: 6, PL_FOOTER: 4}
@@ -62,18 +66,30 @@ class PlanStat:
     plan: PlanRow
     checks: list[LinkCheck] = field(default_factory=list)
     reported: int = 0
-    found: int = 0
-    valid: int = 0
-    need_fix: int = 0
+    actual: int = 0             # so bai thuc te co link thuoc dong nay
+    valid: int = 0              # dat yeu cau (giu + thay link dich + bo bot)
     to_remove: int = 0
-    not_placed: int = 0
+    replace: int = 0
+    dropped: int = 0
     unverified: int = 0
     shortage: int = 0
     surplus: int = 0
     trim: int = 0
-    extra_new: int = 0          # so link moi can bu them (ngoai cac link go/gan lai)
+    extra_new: int = 0          # so link phai bu them ngoai cac link GO & BU
     status: str = ""
-    request: str = ""
+
+    # ten cu
+    @property
+    def found(self) -> int:
+        return self.actual
+
+    @property
+    def need_fix(self) -> int:
+        return self.replace
+
+    @property
+    def not_placed(self) -> int:
+        return self.dropped
 
 
 @dataclass
@@ -85,158 +101,137 @@ class Summary:
     http_ok: int = 0
     link_found: int = 0
     valid: int = 0
+    fulfilled: int = 0          # tong min(dat, ke hoach) tung anchor
     keep: int = 0
-    fix: int = 0
     remove: int = 0
-    readd: int = 0
-    trim: int = 0
+    remove_replace: int = 0
+    replace: int = 0
+    drop: int = 0
     manual: int = 0
+    trim: int = 0
     off_plan: int = 0
     duplicates: int = 0
     shortage_total: int = 0
     surplus_total: int = 0
     rows_short: int = 0
     rows_over: int = 0
-    rows_ok: int = 0
-    indexed: int = 0
-    index_unknown: int = 0
-    index_bad: int = 0
     tolerance: int = 3
 
 
-def _fix_text(c: LinkCheck) -> str:
-    """Tom tat viec can lam cho 1 link (dua doi tac)."""
-    order = {SEV_REMOVE: 0, SEV_MISSING: 1, SEV_FIX: 2}
-    items = sorted((i for i in c.issues if i.severity in order), key=lambda i: order[i.severity])
-    return " | ".join(i.text for i in items)
+@dataclass
+class PartnerRequest:
+    kind: str
+    article: str
+    anchor: str
+    target: str
+    todo: str
+    reason: str
+    stt: str = ""
+
+
+def _reasons(c: LinkCheck, *sevs: str) -> str:
+    return "; ".join(i.text for i in c.issues if i.severity in sevs)
+
+
+def _scenario(p: PlanRow) -> str:
+    return clean_space(f"{p.desc_before} {p.keyword} {p.desc_after}")
+
+
+def _replace_todo(c: LinkCheck) -> str:
+    parts = []
+    if c.has("WRONG_TARGET") and c.plan is not None:
+        parts.append(f"Đổi URL đích thành {c.plan.target_url}")
+    if c.has("VIA_REDIRECT"):
+        parts.append("Trỏ link thẳng về URL đích, không qua trang trung gian")
+    if c.has("DEST_BROKEN") and not c.has("WRONG_TARGET"):
+        tgt = c.plan.target_url if c.plan is not None else "URL đích đang hoạt động bình thường (mã 200)"
+        parts.append(f"Link đích đang trả {c.dest_text}: thay bằng {tgt}")
+    return ". ".join(parts)
 
 
 def reconcile(checks: list[LinkCheck], plan: list[PlanRow], cfg: Config
               ) -> tuple[list[PlanStat], Summary]:
     tol = int(cfg.rule("over_tolerance", 3))
-    keep_extra = max(0, int(cfg.rule("trim_keep_extra", 0)))
 
     for c in checks:
         c.quality, c.grade = score_quality(c)
 
-    stats: list[PlanStat] = []
     by_plan: dict[int, list[LinkCheck]] = {}
     for c in checks:
         if c.plan is not None:
             by_plan.setdefault(id(c.plan), []).append(c)
 
+    stats: list[PlanStat] = []
     for p in plan:
         st = PlanStat(plan=p, checks=by_plan.get(id(p), []))
         group = [c for c in st.checks if not c.duplicate_of]
         st.reported = len(st.checks)
-        st.found = sum(1 for c in group if c.link is not None)
-
+        st.actual = sum(1 for c in group if c.link is not None)
         valid = [c for c in group if c.counts_as_delivered]
         removes = [c for c in group if c.must_remove]
-        missing = [c for c in group if c.missing and not c.must_remove]
-        unver = [c for c in group if c.link is None and not c.must_remove and not c.missing]
-
-        st.valid = len(valid)
-        st.to_remove = len(removes)
-        st.not_placed = len(missing)
-        st.unverified = len(unver)
+        dropped = [c for c in group if c.gone]
+        unver = [c for c in group if c.manual]
+        st.valid, st.to_remove, st.dropped, st.unverified = len(valid), len(removes), len(dropped), len(unver)
         st.shortage = max(0, p.qty - st.valid - st.unverified)
         st.surplus = max(0, st.valid - p.qty)
-        st.trim = max(0, st.surplus - keep_extra) if st.surplus > tol else 0
+        st.trim = st.surplus if st.surplus > tol else 0
 
         need = st.shortage
         for c in sorted(removes, key=lambda x: -x.quality):
-            verb = "Gỡ link này" if c.link is not None else "Bài/link không còn dùng được – loại khỏi danh sách"
             if need > 0:
                 c.action, need = ACT_REMOVE_REPLACE, need - 1
-                c.action_detail = f"{verb} và bù 1 textlink mới cùng anchor/URL đích. Lý do: " + _fix_text(c)
+                c.action_detail = (f"Gỡ link này và bù 1 link mới đúng kịch bản \"{_scenario(p)}\" → "
+                                   f"{p.target_url}")
             else:
                 c.action = ACT_REMOVE
-                why = ("phần bù của anchor này đã tính ở link khác" if st.shortage
-                       else "số lượng vẫn đủ sau khi gỡ")
-                c.action_detail = f"{verb} ({why}). Lý do: " + _fix_text(c)
-        for c in missing:
-            if need > 0:
-                c.action, need = ACT_READD, need - 1
-                c.action_detail = ("Bài chưa có link: gắn lại đúng anchor/URL đích trên bài này "
-                                   "hoặc bù bằng bài khác. " + _fix_text(c))
-            else:
-                c.action = ACT_DROP
-                c.action_detail = ("Bài chưa có link nhưng số lượng đã đủ – loại khỏi danh sách "
-                                   "nghiệm thu. " + _fix_text(c))
-        for c in unver:
-            c.action = ACT_MANUAL
-            c.action_detail = "Mở trình duyệt để xác nhận: " + " | ".join(i.text for i in c.issues)
+                c.action_detail = f"Gỡ link \"{c.link.anchor}\" khỏi bài (số lượng của anchor này vẫn đủ)"
         st.extra_new = need
 
-        # link hop le: chon link bo bot neu du qua nguong (uu tien bo link can sua, diem thap)
-        trim_set: set[int] = set()
+        trim_ids: set[int] = set()
         if st.trim:
-            ranked = sorted(valid, key=lambda x: (0 if x.needs_fix else 1, x.quality, -x.tier))
-            trim_set = {id(x) for x in ranked[: st.trim]}
+            ranked = sorted(valid, key=lambda x: (0 if x.needs_replace else 1, x.quality))
+            trim_ids = {id(x) for x in ranked[: st.trim]}
         for c in valid:
-            if id(c) in trim_set:
+            if id(c) in trim_ids:
                 c.action = ACT_TRIM
-                c.action_detail = (f"Anchor này đã đi {st.valid} link hợp lệ, kế hoạch {p.qty} → dư {st.surplus}. "
-                                   f"Đề nghị bỏ link này (điểm chất lượng {c.quality}, hạng {c.grade}) và giữ "
-                                   f"{st.valid - st.trim} link điểm cao hơn.")
-            elif c.needs_fix:
-                c.action = ACT_FIX
-                c.action_detail = _fix_text(c)
+                c.action_detail = (f"Bỏ link này: anchor đã có {st.valid}/{p.qty} link đạt, dư {st.surplus} "
+                                   f"(vượt ngưỡng {tol}); giữ lại các link điểm cao hơn")
+            elif c.needs_replace:
+                c.action = ACT_REPLACE_TARGET
+                c.action_detail = _replace_todo(c)
+                st.replace += 1
             else:
-                c.action = ACT_KEEP
-                c.action_detail = ""
+                c.action, c.action_detail = ACT_KEEP, ""
 
-        # trang thai dong ke hoach
+        parts = []
         if st.shortage:
-            st.status = f"THIẾU {st.shortage}"
+            parts.append(f"Thiếu {st.shortage} – cần bù")
         elif st.trim:
-            st.status = f"DƯ {st.surplus} – cần bỏ bớt"
+            parts.append(f"Dư {st.surplus} – bỏ bớt {st.trim}")
         elif st.surplus:
-            st.status = f"DƯ {st.surplus} – chấp nhận"
+            parts.append(f"Dư {st.surplus} – chấp nhận")
         else:
-            st.status = "ĐỦ"
+            parts.append("Đủ")
+        if st.replace:
+            parts.append(f"{st.replace} link cần thay link đích")
         if st.unverified:
-            if st.valid < p.qty and not st.shortage:
-                st.status = f"CHỜ XÁC MINH – {st.valid}/{p.qty} chắc chắn, {st.unverified} cần kiểm tra tay"
-            else:
-                st.status += f" ({st.unverified} cần kiểm tra tay)"
-
-        req: list[str] = []
-        if st.to_remove:
-            req.append(f"gỡ {st.to_remove} link lỗi")
-        if st.shortage:
-            req.append(f"bù {st.shortage} link")
-        if st.trim:
-            req.append(f"bỏ bớt {st.trim} link dư")
-        n_fix = sum(1 for c in valid if c.action == ACT_FIX)
-        st.need_fix = n_fix
-        if n_fix:
-            req.append(f"sửa {n_fix} link")
-        st.request = "; ".join(req)
+            parts.append(f"{st.unverified} bài cần kiểm tra tay")
+        st.status = "; ".join(parts)
         stats.append(st)
 
-    # link khong map duoc vao ke hoach + dong trung
     for c in checks:
         if c.duplicate_of:
             c.action = ACT_DUP
-            c.action_detail = f"Trùng với STT {c.duplicate_of} – chỉ nghiệm thu 1 lần."
-            continue
-        if c.plan is not None:
-            continue
-        if c.must_remove:
-            c.action = ACT_REMOVE
-            c.action_detail = "Không thuộc kế hoạch và có lỗi: " + _fix_text(c)
-        elif c.missing:
+            c.action_detail = f"Trùng với STT {c.duplicate_of}, chỉ tính 1 lần"
+        elif c.gone:
             c.action = ACT_DROP
-            c.action_detail = "Không có link và không khớp dòng kế hoạch nào. " + _fix_text(c)
-        elif c.link is not None:
-            c.action = ACT_CONFIRM
-            c.action_detail = ("Link không có trong kế hoạch – đề nghị xác nhận lại hoặc sửa về đúng "
-                               "anchor/URL đích. " + _fix_text(c))
-        else:
+            c.action_detail = "Loại bài này khỏi danh sách nghiệm thu"
+        elif c.manual:
             c.action = ACT_MANUAL
-            c.action_detail = "Mở trình duyệt để xác nhận: " + " | ".join(i.text for i in c.issues)
+            c.action_detail = "Mở trình duyệt kiểm tra lại bài báo: " + _reasons(c, SEV_MANUAL)
+        elif c.plan is None and c.link is not None:
+            c.action = ACT_REMOVE
+            c.action_detail = f"Gỡ link \"{c.link.anchor}\" (không thuộc kế hoạch)"
 
     sm = Summary(tolerance=tol)
     sm.plan_total = sum(p.qty for p in plan)
@@ -245,22 +240,59 @@ def reconcile(checks: list[LinkCheck], plan: list[PlanRow], cfg: Config
     sm.unique_articles = len({c.row.article_url for c in checks})
     sm.http_ok = sum(1 for c in checks if c.fetch is not None and c.fetch.status == 200)
     sm.link_found = sum(1 for c in checks if c.link is not None)
-    sm.valid = sum(1 for c in checks if c.counts_as_delivered and c.plan is not None)
+    sm.valid = sum(s.valid for s in stats)
+    sm.fulfilled = sum(min(s.valid, s.plan.qty) for s in stats)
     sm.keep = sum(1 for c in checks if c.action == ACT_KEEP)
-    sm.fix = sum(1 for c in checks if c.action == ACT_FIX)
-    sm.remove = sum(1 for c in checks if c.action in (ACT_REMOVE, ACT_REMOVE_REPLACE))
-    sm.readd = sum(1 for c in checks if c.action in (ACT_READD, ACT_DROP))
-    sm.trim = sum(1 for c in checks if c.action == ACT_TRIM)
+    sm.remove = sum(1 for c in checks if c.action == ACT_REMOVE)
+    sm.remove_replace = sum(1 for c in checks if c.action == ACT_REMOVE_REPLACE)
+    sm.replace = sum(1 for c in checks if c.action == ACT_REPLACE_TARGET)
+    sm.drop = sum(1 for c in checks if c.action == ACT_DROP)
     sm.manual = sum(1 for c in checks if c.action == ACT_MANUAL)
-    sm.off_plan = sum(1 for c in checks if c.plan is None and not c.duplicate_of)
+    sm.trim = sum(1 for c in checks if c.action == ACT_TRIM)
+    sm.off_plan = sum(1 for c in checks if c.plan is None and c.link is not None and not c.duplicate_of)
     sm.duplicates = sum(1 for c in checks if c.duplicate_of)
     sm.shortage_total = sum(s.shortage for s in stats)
     sm.surplus_total = sum(s.surplus for s in stats)
     sm.rows_short = sum(1 for s in stats if s.shortage)
     sm.rows_over = sum(1 for s in stats if s.trim)
-    sm.rows_ok = sum(1 for s in stats if not s.shortage and not s.trim)
-    sm.indexed = sum(1 for c in checks if c.index.status == IDX_YES)
-    sm.index_unknown = sum(1 for c in checks if c.index.status == IDX_UNKNOWN
-                           and c.fetch is not None and c.fetch.status == 200)
-    sm.index_bad = sum(1 for c in checks if c.index.is_bad)
     return stats, sm
+
+
+def partner_requests(checks: list[LinkCheck], stats: list[PlanStat]) -> list[PartnerRequest]:
+    """Bang yeu cau gui doi tac: Loai yeu cau, Link bao, Anchor, URL dich, Viec can lam, Ly do."""
+    out: list[PartnerRequest] = []
+
+    def art(c: LinkCheck) -> str:
+        fr = c.fetch
+        return fr.final_url if (fr is not None and fr.redirected_elsewhere) else c.row.article_url
+
+    for c in checks:
+        a = c.action
+        if a in (ACT_REMOVE, ACT_REMOVE_REPLACE):
+            out.append(PartnerRequest(a, art(c), c.link.anchor if c.link else c.row.anchor_hint,
+                                      c.link.target_url if c.link else "", c.action_detail,
+                                      _reasons(c, SEV_REMOVE), c.row.stt))
+        elif a == ACT_REPLACE_TARGET:
+            want = c.plan.target_url if c.plan is not None else ""
+            out.append(PartnerRequest(a, art(c), c.link.anchor, want or c.link.target_url,
+                                      c.action_detail, _reasons(c, SEV_REPLACE), c.row.stt))
+        elif a == ACT_DROP:
+            out.append(PartnerRequest(a, c.row.article_url, c.row.anchor_hint,
+                                      c.plan.target_url if c.plan is not None else c.row.target_url_hint,
+                                      "Bài không được tính vào nghiệm thu" + (
+                                          " – phần thiếu (nếu có) xem dòng BÙ LINK" if c.plan is not None else ""),
+                                      _reasons(c, SEV_GONE), c.row.stt))
+        elif a == ACT_TRIM:
+            out.append(PartnerRequest(a, art(c), c.link.anchor, c.link.target_url, c.action_detail,
+                                      "Vượt số lượng kế hoạch", c.row.stt))
+    for st in stats:
+        if st.extra_new:
+            p = st.plan
+            out.append(PartnerRequest(REQ_TOPUP, "(bài mới)", _scenario(p), p.target_url,
+                                      f"Đi thêm {st.extra_new} link mới đúng kịch bản, anchor \"{p.keyword}\"",
+                                      f"Kế hoạch {p.qty} link, hiện đạt {st.valid}"
+                                      + (f" (+{st.unverified} chờ kiểm tra tay)" if st.unverified else "")
+                                      + f" – thiếu {st.extra_new}", f"KH {p.stt}"))
+    order = {ACT_REMOVE_REPLACE: 0, REQ_TOPUP: 1, ACT_REMOVE: 2, ACT_REPLACE_TARGET: 3, ACT_DROP: 4, ACT_TRIM: 5}
+    out.sort(key=lambda r: order.get(r.kind, 9))
+    return out

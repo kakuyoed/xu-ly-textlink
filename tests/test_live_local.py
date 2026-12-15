@@ -98,17 +98,17 @@ def main() -> int:
 
     expect = {
         "/bai-ok.html": "GIỮ",
-        "/bai-js.html": "GIỮ" if render else "KIỂM TRA TAY",
+        "/bai-js.html": "GIỮ" if render else "LOẠI KHỎI DANH SÁCH",
         "/bai-noindex.html": "GỠ",
-        "/cu.html": "GỠ",
-        "/vong-1": "GỠ",
-        "/khong-ton-tai.html": "GỠ",
+        "/cu.html": "LOẠI KHỎI DANH SÁCH",
+        "/vong-1": "LOẠI KHỎI DANH SÁCH",
+        "/khong-ton-tai.html": "LOẠI KHỎI DANH SÁCH",
         "/cam/bai.html": "GỠ",
     }
     bad = [(p, got[p][0], want) for p, want in expect.items() if not got[p][0].startswith(want)]
     assert "NOINDEX" in got["/bai-noindex.html"][1] and "NOINDEX" in got["/cam/bai.html"][1]
-    assert "HTTP_404" in got["/khong-ton-tai.html"][1] and "HTTP_DEAD" in got["/vong-1"][1]
-    assert "REDIRECTED" in got["/cu.html"][1]
+    assert "HTTP_4XX" in got["/khong-ton-tai.html"][1] and "HTTP_DEAD" in got["/vong-1"][1]
+    assert "NO_LINK" in got["/cu.html"][1]
     if bad:
         print("SAI:", bad)
         return 1

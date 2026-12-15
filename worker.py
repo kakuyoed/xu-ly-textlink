@@ -28,7 +28,9 @@ from tlcheck.fetcher import Fetcher
 from tlcheck.indexing import IndexChecker
 from tlcheck.loader import DeployedRow, PlanRow
 from tlcheck.reconcile import PlanStat, Summary, reconcile
-from tlcheck.report import ISSUE_LABELS, _conclusions, _http_text, write_excel, write_partner_note
+from tlcheck.reconcile import partner_requests
+from tlcheck.report import (conclusions, http_text, link_fields, plan_fields, request_fields,
+                            write_excel)
 from tlcheck.scope import ScopeProber
 from tlcheck.textnorm import clean_space, nfc, registrable_domain, url_key
 
@@ -49,14 +51,10 @@ def build_config(job_cfg: dict | None) -> Config:
     if j.get("targetDomain"):
         raw["target_domain"] = registrable_domain(_s(j["targetDomain"]))
     topic = raw.setdefault("topic", {})
-    for key, name in (("topicCore", "core"), ("topicRelated", "related"), ("topicToxic", "toxic")):
+    for key, name in (("topicCore", "core"), ("topicRelated", "related")):
         vals = [_s(x) for x in (j.get(key) or []) if _s(x)]
         if vals:
             topic[name] = vals
-    tiers = raw.setdefault("media_tiers", {})
-    for key, name in (("tier1", "tier1"), ("tier2", "tier2"), ("tier3", "tier3")):
-        if key in j and isinstance(j[key], list):
-            tiers[name] = [registrable_domain(_s(x)) for x in j[key] if _s(x)]
     rules = raw.setdefault("rules", {})
     if j.get("overTolerance") is not None:
         try:
@@ -93,55 +91,19 @@ def rows_from_job(job: dict) -> tuple[list[PlanRow], list[DeployedRow]]:
 
 # --------------------------------------------------------------------------- #
 def check_to_dict(c: LinkCheck) -> dict:
-    fr, pg, lk, pl = c.fetch, c.page, c.link, c.plan
-    return {
-        "stt": c.row.stt, "url": c.row.article_url, "domain": c.domain,
-        "tier": c.tier, "tierLabel": c.tier_label,
-        "http": _http_text(fr), "chain": fr.chain_text if fr else "",
-        "finalUrl": fr.final_url if (fr and fr.redirected_elsewhere) else "",
-        "index": c.index.status, "indexDetail": c.index.detail, "indexQuery": c.index.query_url,
-        "hasLink": lk is not None,
-        "anchorReported": c.row.anchor_hint, "anchor": lk.anchor if lk else "",
-        "planStt": pl.stt if pl else "", "planKeyword": pl.keyword if pl else "",
-        "anchorStatus": c.anchor_status,
-        "anchorSim": round(c.anchor_sim * 100) if (lk is not None and pl is not None) else None,
-        "target": lk.target_url if lk else "", "planTarget": pl.target_url if pl else "",
-        "targetOk": c.target_ok, "destNote": c.dest_note,
-        "rel": ("nofollow" if lk.nofollow else "dofollow") if lk else "",
-        "relRaw": lk.rel if lk else "",
-        "placement": lk.placement if lk else "", "placementPath": lk.placement_path if lk else "",
-        "before": lk.context_before if lk else "", "after": lk.context_after if lk else "",
-        "contextStatus": c.context_status, "natural": c.natural,
-        "scope": c.scope.label if lk else "", "scopeDetail": c.scope.detail if lk else "",
-        "title": pg.title if pg else "", "category": pg.category if pg else "",
-        "topicScore": c.topic.score if pg else None, "topicLabel": c.topic.label if pg else "",
-        "topicExplain": c.topic.explain if pg else "",
-        "outbound": pg.outbound_in_content if pg else None,
-        "quality": c.quality if lk is not None else None, "grade": c.grade,
-        "action": c.action, "actionDetail": c.action_detail,
-        "issues": [{"code": i.code, "sev": i.severity, "text": i.text,
-                    "label": ISSUE_LABELS.get(i.code, i.code)} for i in c.issues],
-    }
+    return link_fields(c)
 
 
 def stat_to_dict(st: PlanStat) -> dict:
-    p = st.plan
-    return {"stt": p.stt, "before": p.desc_before, "keyword": p.keyword, "after": p.desc_after,
-            "dofollow": p.dofollow, "target": p.target_url, "qty": p.qty,
-            "reported": st.reported, "found": st.found, "valid": st.valid, "remove": st.to_remove,
-            "notPlaced": st.not_placed, "fix": st.need_fix, "unverified": st.unverified,
-            "shortage": st.shortage, "surplus": st.surplus, "trim": st.trim,
-            "status": st.status, "request": st.request,
-            "articles": [c.row.stt for c in st.checks]}
+    return plan_fields(st)
 
 
 def summary_to_dict(sm: Summary) -> dict:
     return {"planTotal": sm.plan_total, "planRows": sm.plan_rows, "reported": sm.reported,
-            "uniqueArticles": sm.unique_articles, "httpOk": sm.http_ok, "linkFound": sm.link_found,
-            "valid": sm.valid, "keep": sm.keep, "fix": sm.fix, "remove": sm.remove,
-            "readd": sm.readd, "trim": sm.trim, "manual": sm.manual, "offPlan": sm.off_plan,
+            "uniqueArticles": sm.unique_articles, "valid": sm.valid, "fulfilled": sm.fulfilled, "keep": sm.keep,
+            "remove": sm.remove, "removeReplace": sm.remove_replace, "replace": sm.replace,
+            "drop": sm.drop, "manual": sm.manual, "trim": sm.trim, "offPlan": sm.off_plan,
             "duplicates": sm.duplicates, "shortage": sm.shortage_total, "surplus": sm.surplus_total,
-            "indexed": sm.indexed, "indexUnknown": sm.index_unknown, "indexBad": sm.index_bad,
             "tolerance": sm.tolerance}
 
 
@@ -189,17 +151,13 @@ def run_job(job: dict, out_dir: Path, demo: bool = False) -> dict:
             print(f"[{done}/{total}] {url[:80]}", flush=True)
 
     checks = analyzer.run(deployed, progress)
-    uniq = list(dict.fromkeys(p.target_url for p in plan))
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        targets = dict(zip((url_key(u) for u in uniq), ex.map(fetcher.get, uniq)))
     stats, sm = reconcile(checks, plan, cfg)
 
     # ---- file Excel + noi dung gui doi tac (dung lai bo xuat bao cao san co)
     with tempfile.TemporaryDirectory() as tmp:
-        xlsx = write_excel(Path(tmp) / "r.xlsx", checks, stats, sm, cfg, targets,
+        xlsx = write_excel(Path(tmp) / "r.xlsx", checks, stats, sm, cfg, None,
                            {"plan": _s(job.get("planName")) or "kế hoạch",
                             "deployed": _s(job.get("deployedName")) or "danh sách đối tác"})
-        note = write_partner_note(Path(tmp) / "r.md", checks, stats, sm, cfg).read_text(encoding="utf-8")
         b64 = base64.b64encode(xlsx.read_bytes()).decode("ascii")
 
     manifest: list[dict] = []
@@ -217,13 +175,9 @@ def run_job(job: dict, out_dir: Path, demo: bool = False) -> dict:
              {"idx": n_chunks, "checks": cds[i:i + CHUNK_CHECKS]})
         n_chunks += 1
 
-    tgt = []
-    for p_url in uniq:
-        r = targets.get(url_key(p_url))
-        tgt.append({"url": p_url, "http": _http_text(r) if r else "",
-                    "final": r.final_url if (r and r.redirected_elsewhere) else ""})
     emit("res-meta.json", f"{base}/results/meta",
-         {"planStats": [stat_to_dict(s) for s in stats], "targets": tgt, "note": note,
+         {"planStats": [stat_to_dict(s) for s in stats],
+          "requests": request_fields(partner_requests(checks, stats)),
           "targetDomain": cfg.target_domain})
 
     parts = [b64[i:i + CHUNK_B64] for i in range(0, len(b64), CHUNK_B64)]
@@ -232,7 +186,7 @@ def run_job(job: dict, out_dir: Path, demo: bool = False) -> dict:
 
     job_update = {
         "status": "done", "finishedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "summary": summary_to_dict(sm), "conclusions": _conclusions(sm, stats),
+        "summary": summary_to_dict(sm), "conclusions": conclusions(sm, stats),
         "resultChunks": n_chunks, "fileChunks": len(parts), "targetDomain": cfg.target_domain,
         "planCount": len(plan), "deployedCount": len(deployed), "error": "",
     }

@@ -54,42 +54,43 @@ Tùy chọn hay dùng:
 | `--no-dest` | Bỏ bước bấm thử link đích |
 | `--out thu-muc` | Đổi thư mục xuất báo cáo |
 
-## 4. Công cụ kiểm tra những gì
+## 4. Công cụ kiểm tra theo 3 bước
 
-| Hạng mục | Cách kiểm tra |
+**Bước 1 – Mã HTTP của bài báo**
+
+| Mã | Xử lý |
 |---|---|
-| Mã HTTP | 200 / 404 / 5xx, chuỗi redirect, redirect lòng vòng, soft 404, bài bị đẩy về trang khác |
-| Có link không | Tìm mọi thẻ `<a>` trỏ về site đích, kể cả link đi qua trang trung gian và link ẩn (`display:none`…) |
-| Anchor | So với cột Từ khóa: khớp chính xác / lệch nhẹ / sai. Bỏ qua khác biệt hoa-thường, dấu câu, kiểu gõ dấu |
-| URL đích | So với kế hoạch, rồi bấm thử link để xem có dẫn đúng trang và trả mã 200 không |
-| Ngữ cảnh | Lấy đoạn chữ ngay trước và sau link, so với Mô tả trước / Mô tả sau |
-| Vị trí | Trong câu văn / dòng riêng trong bài / khối trong bài / sidebar / footer / header / khối quảng cáo |
-| Phạm vi lặp | Với link ngoài thân bài: tải thêm trang chủ, trang chuyên mục và vài bài khác cùng site xem link có lặp lại không |
-| Chủ đề | Chấm 0–100 theo từ khóa chủ đề trong tiêu đề, mô tả, chuyên mục, thân bài; phát hiện chủ đề độc hại |
-| Chất lượng bài | Số link dofollow ra ngoài trong thân bài, link có nằm trong khối bán textlink không |
-| Index | noindex, `X-Robots-Tag`, robots.txt, canonical; tra Google nếu có API hoặc file nhập tay |
-| Số lượng | Từng dòng kế hoạch: đủ / thiếu / dư, sau khi đã trừ link lỗi |
+| 4xx (kể cả soft 404, redirect lòng vòng) | Dừng, đề xuất **LOẠI KHỎI DANH SÁCH**, các cột sau để trống |
+| 5xx / không kết nối được | Dừng, đề xuất **KIỂM TRA TAY**, các cột sau để trống |
+| 301 sang bài khác | Ghi link báo mới vào cột "Link báo mới", rồi kiểm tra chi tiết như 200 |
+| 200 | Kiểm tra chi tiết |
+
+**Bước 2 – Có link về domain kiểm tra không?** Tìm mọi thẻ `<a>` trỏ về domain đã nhập (không chỉ link đối tác báo). Không có thì **LOẠI KHỎI DANH SÁCH**.
+
+**Bước 3 – Kiểm tra chi tiết**: vị trí đặt link (Sidebar / Khối chuyên mục, tin liên quan / Khối quảng cáo, textlink / Footer / Trong nội dung bài / Ngoài bài), anchor thực tế kèm mô tả trước – sau, anchor gắn link, URL đích, đúng kế hoạch hay không (anchor, URL đích, ngữ cảnh phải khớp 100%), trạng thái link đích (nếu bật "Bấm thử từng link đích"), rel, nhận định chủ đề (Khớp chủ đề / Không liên quan), vấn đề phát hiện.
 
 ## 5. Quy tắc ra đề xuất
 
 | Đề xuất | Khi nào |
 |---|---|
 | GIỮ | Link đạt |
-| SỬA | Sai anchor, sai URL đích, nofollow trong khi kế hoạch dofollow, link qua trung gian |
-| GỠ | Link lỗi nặng (404, không index, sai chủ đề, link ẩn…) và gỡ đi vẫn đủ số lượng |
-| GỠ & BÙ | Link lỗi nặng và gỡ đi thì thiếu số lượng |
-| GẮN LẠI / BÙ | Đối tác báo đã đi nhưng trên trang không có link |
-| BỎ BỚT (dư) | Dòng kế hoạch dư **hơn 3** link: bỏ các link điểm chất lượng thấp nhất, giữ link tốt |
-| XÁC NHẬN LẠI | Link có thật nhưng anchor/URL đích không nằm trong kế hoạch |
-| KIỂM TRA TAY | Trang chặn công cụ (401/403) hoặc nghi link chèn bằng JavaScript |
+| GỠ | Sai anchor, sai ngữ cảnh, không liên quan chủ đề, link ẩn, nofollow, noindex, ngoài kế hoạch… và gỡ đi vẫn đủ số lượng |
+| GỠ & BÙ | Như trên nhưng gỡ đi thì thiếu số lượng: đối tác gỡ và bù link mới |
+| THAY LINK ĐÍCH | Anchor, ngữ cảnh đúng nhưng URL đích sai, đi qua redirect, hoặc link đích không trả 200 |
+| LOẠI KHỎI DANH SÁCH | Bài lỗi 4xx hoặc không có link về domain kiểm tra |
+| KIỂM TRA TAY | Bài lỗi 5xx hoặc không kết nối được |
+| BỎ BỚT (dư) | Một anchor dư **hơn 3** link: bỏ link chất lượng thấp nhất, giữ link tốt |
+| BỎ DÒNG TRÙNG | Đối tác báo cùng một bài hai lần |
 
-Dư từ 1 đến 3 link trên một dòng kế hoạch được chấp nhận. Đổi ngưỡng ở `over_tolerance` trong `config.yaml`.
+Dư từ 1 đến 3 link trên một anchor được chấp nhận (đổi ở ô "Số link dư được chấp nhận" hoặc `over_tolerance`). Anchor còn thiếu sinh thêm dòng **BÙ LINK** trong file yêu cầu đối tác.
+
+**Báo cáo xuất ra**: sheet Tổng quan, Chi tiết từng link (16 cột như trên), Theo kế hoạch (Kế hoạch, Thực tế, Hợp lệ, Gỡ, Thiếu, Dư, Kết luận), Yêu cầu đối tác (Loại yêu cầu, Link báo, Anchor, URL đích, Việc cần làm, Lý do). File gửi đối tác là riêng sheet cuối.
 
 ## 6. Chỉnh `config.yaml` cho từng chiến dịch
 
 - `target_domain`: site đích.
-- `topic`: từ khóa lõi, từ khóa ngành, từ khóa độc hại và hai ngưỡng điểm chủ đề.
-- `media_tiers`: danh sách phân hạng đầu báo. **Danh sách có sẵn chỉ là gợi ý**, bạn nên sửa theo đánh giá của mình vì nó chiếm 30/100 điểm chất lượng.
+- `topic`: từ khóa lõi, từ khóa ngành (trên giao diện web hai ô này tự điền theo domain), từ khóa chủ đề cấm (mặc định) và ngưỡng điểm.
+- `media_tiers`: phân hạng đầu báo mặc định, chỉ dùng nội bộ để chọn link giữ lại khi phải bỏ bớt.
 - `rules`: ngưỡng khớp anchor, ngưỡng dư, số link ra ngoài tối đa…
 - `http`: số luồng, thời gian chờ, khoảng nghỉ giữa các lần tải cùng một site.
 
@@ -97,7 +98,6 @@ Dư từ 1 đến 3 link trên một dòng kế hoạch được chấp nhận. 
 
 - **Index**: không có API hay file nhập tay thì công cụ chỉ biết trang *bị chặn* index, không khẳng định được *đã index*. Báo cáo để sẵn link `site:` ở cột "Bấm để kiểm tra index".
 - **Phạm vi lặp** là ước lượng từ vài trang mẫu, không đếm chính xác số trang.
-- **Uy tín đầu báo** lấy từ danh sách trong `config.yaml`, công cụ không tự đo.
 - **Chủ đề** chấm theo từ khóa. Bài có điểm sát ngưỡng nên xem lại bằng mắt.
 - Một số báo chặn truy cập tự động. Các bài đó được đánh dấu KIỂM TRA TAY chứ không bị kết luận là link chết.
 
