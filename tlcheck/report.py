@@ -33,6 +33,7 @@ ACTION_ORDER = [ACT_REMOVE_REPLACE, ACT_REMOVE, ACT_READD, ACT_DROP, ACT_FIX, AC
 
 ISSUE_LABELS = {
     "HTTP_DEAD": "Không truy cập được bài báo",
+    "HTTP_UNREACHABLE": "Không kết nối được – cần mở tay",
     "HTTP_404": "Bài báo 404/410",
     "HTTP_5XX": "Máy chủ báo lỗi 5xx",
     "HTTP_OTHER": "Mã HTTP bất thường",

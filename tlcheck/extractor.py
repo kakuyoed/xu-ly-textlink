@@ -261,6 +261,17 @@ def _classify_inside(a: Tag, root: Tag, before: str, after: str) -> str:
     return PL_IN_TEXT if words_around >= 4 else PL_IN_LINE
 
 
+_RESPONSIVE_SHOW = re.compile(
+    r"^(sm|md|lg|xl|2xl|tablet|desktop|laptop):(block|flex|grid|inline|inline-block|inline-flex|table|contents|visible)$"
+    r"|^d-(sm|md|lg|xl|xxl)-(block|flex|grid|inline|inline-block|inline-flex|table)$"
+    r"|^(visible|show)-(sm|md|lg|xl)(-\w+)?$")
+
+
+def _responsive_show(cls: set[str]) -> bool:
+    """Class an kem class hien lai o man hinh lon hon (Tailwind/Bootstrap) -> khong phai link an."""
+    return any(_RESPONSIVE_SHOW.match(c) for c in cls)
+
+
 def _hidden(a: Tag) -> tuple[bool, str]:
     cur: Tag | None = a
     depth = 0
@@ -272,6 +283,8 @@ def _hidden(a: Tag) -> tuple[bool, str]:
             return True, f"thuộc tính hidden tại <{cur.name}>"
         cls = {c.lower() for c in (cur.get("class") or [])}
         hit = cls & _HIDDEN_TOK
+        if hit and _responsive_show(cls):
+            hit = set()  # vd "hidden md:flex", "d-none d-lg-block": chi an tren man hinh nho
         if hit:
             return True, f"class \"{sorted(hit)[0]}\" tại <{cur.name}>"
         cur = cur.parent if isinstance(cur.parent, Tag) else None

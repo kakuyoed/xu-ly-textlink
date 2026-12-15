@@ -209,9 +209,15 @@ class Analyzer:
     # ----------------------------------------------------------------- HTTP
     def _check_http(self, c: LinkCheck) -> None:
         fr = c.fetch
+        if fr is not None and fr.status == 0 and fr.error.startswith("Redirect lòng vòng"):
+            c.add("HTTP_DEAD", SEV_REMOVE, f"Không truy cập được bài báo ({fr.error})")
+            return
         if fr is None or fr.status == 0:
-            c.add("HTTP_DEAD", SEV_REMOVE,
-                  f"Không truy cập được bài báo ({fr.error if fr else 'không rõ lỗi'})")
+            # khong nhan duoc phan hoi HTTP (bi ngat ket noi, het thoi gian, chan IP...):
+            # chua du can cu ket luan bai da chet -> can mo tay de xac nhan
+            c.add("HTTP_UNREACHABLE", SEV_WARN,
+                  f"Công cụ không kết nối được tới bài báo ({fr.error if fr else 'không rõ lỗi'}) "
+                  "– có thể báo chặn công cụ, cần mở tay để xác nhận")
             return
         if fr.status in (404, 410):
             c.add("HTTP_404", SEV_REMOVE, f"Bài báo trả mã {fr.status} (không còn tồn tại)")

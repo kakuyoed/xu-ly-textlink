@@ -176,3 +176,15 @@ def test_textlink_block_items_have_own_context():
     assert a.placement == PL_SIDEBAR and a.new_tab
     assert (a.context_before, a.context_after) == ("", "")
     assert (b.context_before, b.context_after) == ("Chọn", "phù hợp")
+
+
+def test_responsive_hidden_class_is_not_hidden_link():
+    from tlcheck.extractor import _hidden
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup('<body><aside class="hidden md:flex"><a id="x" href="https://techsouth.vn/">a</a></aside>'
+                         '<div class="d-none d-lg-block"><a id="y" href="https://techsouth.vn/">b</a></div>'
+                         '<div class="hidden"><a id="z" href="https://techsouth.vn/">c</a></div></body>', "lxml")
+    assert _hidden(soup.find(id="x"))[0] is False
+    assert _hidden(soup.find(id="y"))[0] is False
+    assert _hidden(soup.find(id="z"))[0] is True
+
