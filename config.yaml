@@ -1,0 +1,165 @@
+# =============================================================================
+# Cau hinh cong cu ra soat textlink bao  —  textlink-checker
+# Sua file nay cho tung chien dich / tung khach hang.
+# =============================================================================
+
+# Domain dich cua chien dich (chi can ten mien chinh, khong can https://)
+target_domain: techsouth.vn
+
+# Cac domain dich phu (neu chien dich tro ve nhieu site). De trong neu khong co.
+extra_target_domains: []
+
+# -----------------------------------------------------------------------------
+# CHU DE: dung de cham "muc do lien quan chu de" (Topical Relevance)
+# -----------------------------------------------------------------------------
+topic:
+  # Tu khoa loi — xuat hien la rat lien quan (trong so cao). Viet co dau hay khong dau deu duoc.
+  core:
+    - điện mặt trời
+    - điện năng lượng mặt trời
+    - năng lượng mặt trời
+    - điện áp mái
+    - pin mặt trời
+    - tấm pin
+    - inverter
+    - biến tần
+    - solar
+    - đèn năng lượng mặt trời
+  # Tu khoa nganh — lien quan vua (nang luong / moi truong / dien)
+  related:
+    - năng lượng tái tạo
+    - năng lượng xanh
+    - năng lượng sạch
+    - điện gió
+    - điện sạch
+    - EVN
+    - hóa đơn tiền điện
+    - tiết kiệm điện
+    - net zero
+    - giảm phát thải
+    - tín chỉ carbon
+    - chuyển đổi xanh
+    - quy hoạch điện
+    - ESCO
+    - PPA
+    - lưu trữ năng lượng
+    - BESS
+    - trạm sạc
+  # Chu de "doc" — bai bao ve nhung thu nay la SAI CHU DE, de bi danh spam
+  toxic:
+    - cá độ
+    - casino
+    - nổ hũ
+    - lô đề
+    - game bài
+    - cá cược
+    - nhà cái
+    - kèo nhà cái
+    - vay tiền nhanh
+    - vay nóng
+    - sex
+    - phim 18
+    - thuốc tăng cường sinh lý
+
+  # Nguong cham diem (0-100)
+  min_relevant: 40        # duoi muc nay coi la "khong lien quan chu de"
+  good_relevant: 65       # tu muc nay tro len coi la "khop chu de"
+
+# -----------------------------------------------------------------------------
+# PHAN HANG DAU BAO  (goi y — BAN NEN TU DIEU CHINH theo danh gia cua minh)
+# tier1 = bao lon, uy tin cao | tier2 = bao/tap chi chuyen nganh, bao dia phuong
+# tier3 = trang tong hop / ve tinh / PR, uy tin thap
+# Domain khong co trong danh sach se duoc xep "chua phan loai" (tinh nhu tier 3).
+# -----------------------------------------------------------------------------
+media_tiers:
+  tier1:
+    - vnexpress.net
+    - tuoitre.vn
+    - thanhnien.vn
+    - dantri.com.vn
+    - vietnamnet.vn
+    - nld.com.vn
+    - laodong.vn
+    - tienphong.vn
+    - znews.vn
+    - zingnews.vn
+    - vtv.vn
+    - vov.vn
+    - vtcnews.vn
+    - cafef.vn
+    - cafebiz.vn
+    - vneconomy.vn
+    - baochinhphu.vn
+    - nhandan.vn
+    - sggp.org.vn
+    - plo.vn
+    - 24h.com.vn
+    - soha.vn
+    - kenh14.vn
+    - danviet.vn
+    - baodautu.vn
+    - thesaigontimes.vn
+    - baogiaothong.vn
+    - suckhoedoisong.vn
+    - tapchitaichinh.vn
+  tier2:
+    - 1thegioi.vn
+    - congthuong.vn
+    - petrotimes.vn
+    - nangluongvietnam.vn
+    - kinhtemoitruong.vn
+    - moitruongvadothi.vn
+    - diendandoanhnghiep.vn
+    - nhipcaudautu.vn
+    - vietnamfinance.vn
+    - markettimes.vn
+    - baocantho.com.vn
+    - baovanhoa.vn
+    - baodansinh.vn
+    - nguoiduatin.vn
+    - doisongphapluat.com
+    - thuonghieucongluan.com.vn
+    - doanhnghiephoinhap.vn
+    - tapchicongthuong.vn
+    - vietnambiz.vn
+    - theleader.vn
+  tier3:
+    - sohuutritue.net.vn
+    - doanhnghiepkinhtexanh.vn
+
+# -----------------------------------------------------------------------------
+# NGUONG & QUY TAC DOI CHIEU
+# -----------------------------------------------------------------------------
+rules:
+  anchor_exact: 0.97        # >= : anchor khop chinh xac
+  anchor_partial: 0.85      # >= : anchor lech nhe (thieu dau, sai chinh ta, thua 1 tu). Duoi muc nay = sai anchor
+  context_match: 0.60       # >= : mo ta truoc/sau coi la bam kich ban
+  over_tolerance: 3         # moi dong ke hoach: du <= 3 link thi chap nhan, du > 3 thi de nghi bo bot
+  trim_keep_extra: 0        # khi bo bot: cho giu lai them bao nhieu link ngoai so ke hoach (0 = cat ve dung ke hoach)
+  max_outbound_in_content: 8   # bai co nhieu hon so link ra ngoai nay => nghi ngo bai "cho thue"
+  sitewide_probe_pages: 3   # so trang cung domain lay them de do pham vi lap
+  natural_anchor_max_words: 12 # anchor dai hon muc nay thuong khong tu nhien
+
+# -----------------------------------------------------------------------------
+# HTTP
+# -----------------------------------------------------------------------------
+http:
+  timeout: 25
+  retries: 2
+  workers: 8                # so luong tien trinh tai song song
+  delay: 0.4                # nghi giua cac request toi cung 1 domain (giay)
+  max_redirects: 8
+  verify_ssl: true
+  user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+
+# -----------------------------------------------------------------------------
+# KIEM TRA INDEX
+#   provider: none | serper | google_cse | bing
+#   - none      : khong tu kiem tra, bao cao se kem san link truy van de check tay
+#   - serper    : dat bien moi truong SERPER_API_KEY   (serper.dev)
+#   - google_cse: dat GOOGLE_CSE_KEY va GOOGLE_CSE_CX  (programmablesearchengine.google.com)
+#   - bing      : cao truc tiep trang bing.com (mien phi, do chinh xac thap hon)
+# -----------------------------------------------------------------------------
+index_check:
+  provider: none
+  cache: true

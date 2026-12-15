@@ -1,0 +1,9 @@
+requests>=2.28
+beautifulsoup4>=4.11
+lxml>=4.9
+pandas>=1.5
+openpyxl>=3.0
+XlsxWriter>=3.0
+PyYAML>=6.0
+# Tuy chon, chi can khi dung --render:
+#   pip install playwright && playwright install chromium

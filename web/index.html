@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiểm tra textlink báo</title>
+<meta name="claude:search" content="Công cụ rà soát textlink báo so với kế hoạch SEO. Người dùng tải lên hoặc dán file kế hoạch và danh sách link đối tác đã đi, gửi kiểm tra, rồi xem kết quả từng link: mã HTTP, index, anchor, URL đích, vị trí đặt, chủ đề, điểm chất lượng và đề xuất giữ, sửa, gỡ, bù, bỏ bớt. Giao diện dạng bảng điều khiển có danh sách các lượt kiểm tra, bộ lọc, bảng đối chiếu kế hoạch và nội dung gửi đối tác. Còn gọi là textlink checker, backlink audit, nghiệm thu booking báo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Bo cuc: thanh tren + cot trai (cac luot kiem tra) + vung lam viec ben phai. */
+  --paper:#F4F6F7; --surface:#FFFFFF; --sunken:#EBEEF0; --line:#D5DBDF; --line-soft:#E4E8EB;
+  --ink:#14232B; --ink-2:#4A5A63; --ink-3:#7B8A92;
+  --accent:#0B6E73; --accent-ink:#FFFFFF; --accent-soft:#DDF0EF;
+  --good:#1F7A3D; --good-bg:#E0F3E5; --warn:#8A5A00; --warn-bg:#FCEFC9; --bad:#A3222D; --bad-bg:#FADCDF;
+  --orange:#9A4A06; --orange-bg:#FFE3C7; --violet:#5A3597; --violet-bg:#E9E0F7; --info:#1C5490; --info-bg:#DCE9F8;
+  --mute:#4F5B62; --mute-bg:#E6EAEC;
+  --font-display:"Be Vietnam Pro","Segoe UI",system-ui,sans-serif;
+  --font-body:"Be Vietnam Pro","Segoe UI",system-ui,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --radius:8px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --paper:#10181C; --surface:#172228; --sunken:#0C1316; --line:#2C3A42; --line-soft:#223038;
+    --ink:#E6EDF0; --ink-2:#A9B8C0; --ink-3:#7C8C95;
+    --accent:#4CC2C4; --accent-ink:#062426; --accent-soft:#123A3C;
+    --good:#7BD494; --good-bg:#15351F; --warn:#F1C566; --warn-bg:#3D3010; --bad:#FF9AA2; --bad-bg:#47181D;
+    --orange:#FFB877; --orange-bg:#44280B; --violet:#C9B0F5; --violet-bg:#2E2049; --info:#93C2F5; --info-bg:#152C47;
+    --mute:#A9B8C0; --mute-bg:#26333A;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#10181C; --surface:#172228; --sunken:#0C1316; --line:#2C3A42; --line-soft:#223038;
+  --ink:#E6EDF0; --ink-2:#A9B8C0; --ink-3:#7C8C95;
+  --accent:#4CC2C4; --accent-ink:#062426; --accent-soft:#123A3C;
+  --good:#7BD494; --good-bg:#15351F; --warn:#F1C566; --warn-bg:#3D3010; --bad:#FF9AA2; --bad-bg:#47181D;
+  --orange:#FFB877; --orange-bg:#44280B; --violet:#C9B0F5; --violet-bg:#2E2049; --info:#93C2F5; --info-bg:#152C47;
+  --mute:#A9B8C0; --mute-bg:#26333A;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 var(--font-body);-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--font-mono);font-size:12.5px}
+
+.app{display:grid;grid-template-rows:auto 1fr;height:100%}
+claude-header,.topbar{display:flex;align-items:center;gap:16px;padding:10px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+.brand h1{font-size:17px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.brand span{color:var(--ink-3);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar-tools{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+.shell{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:0}
+.rail{border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0}
+.rail-head{padding:14px 16px 10px;display:flex;flex-direction:column;gap:10px}
+.rail-title{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.runs{list-style:none;margin:0;padding:0 8px 12px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.run{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:var(--radius);padding:9px 10px;cursor:pointer}
+.run:hover{background:var(--sunken)}
+.run[aria-current="true"]{background:var(--accent-soft);border-color:var(--accent)}
+.run-name{font-weight:600;display:flex;gap:6px;align-items:center;justify-content:space-between}
+.run-name span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.run-meta{color:var(--ink-3);font-size:12px;margin-top:2px}
+.rail-note{padding:10px 16px;color:var(--ink-3);font-size:12.5px}
+
+.main{overflow:auto;min-width:0}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 24px 60px;display:flex;flex-direction:column;gap:18px}
+.page-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;justify-content:space-between}
+.page-head h2{font-size:22px;font-weight:700;letter-spacing:-.015em}
+.page-head p{margin:4px 0 0;color:var(--ink-2);max-width:65ch}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:7px 13px;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--ink-3)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.ghost{background:none}
+.btn.danger{color:var(--bad)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.block{width:100%}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.card-pad{padding:16px 18px}
+.card h3{font-size:14.5px;font-weight:600}
+.hint{color:var(--ink-3);font-size:12.5px}
+.banner{border-radius:var(--radius);padding:12px 16px;border:1px solid var(--line);background:var(--surface);display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.banner.info{background:var(--info-bg);border-color:transparent;color:var(--info)}
+.banner.warn{background:var(--warn-bg);border-color:transparent;color:var(--warn)}
+.banner.bad{background:var(--bad-bg);border-color:transparent;color:var(--bad)}
+.banner .grow{flex:1 1 320px;min-width:0}
+.banner strong{display:block}
+
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--mute-bg);color:var(--mute)}
+.pill.good{background:var(--good-bg);color:var(--good)} .pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)} .pill.orange{background:var(--orange-bg);color:var(--orange)}
+.pill.violet{background:var(--violet-bg);color:var(--violet)} .pill.info{background:var(--info-bg);color:var(--info)}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+.dot.pulse{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.dot.pulse{animation:none}}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;border-top:3px solid var(--line)}
+.kpi b{display:block;font-family:var(--font-display);font-size:24px;font-weight:700;line-height:1.15;letter-spacing:-.02em}
+.kpi span{color:var(--ink-2);font-size:12.5px}
+.kpi small{display:block;color:var(--ink-3);font-size:11.5px;margin-top:2px}
+.kpi.good{border-top-color:var(--good)} .kpi.bad{border-top-color:var(--bad)} .kpi.warn{border-top-color:var(--warn)}
+.kpi.orange{border-top-color:var(--orange)} .kpi.violet{border-top-color:var(--violet)} .kpi.info{border-top-color:var(--info)} .kpi.accent{border-top-color:var(--accent)}
+
+.split{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+.bullets{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px;color:var(--ink-2)}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--sunken);margin-top:12px}
+.bar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12.5px;color:var(--ink-2)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.seg-good{background:var(--good)} .seg-warn{background:#D9A31B} .seg-bad{background:var(--bad)} .seg-orange{background:#E07B1A}
+.seg-violet{background:var(--violet)} .seg-info{background:var(--info)} .seg-mute{background:var(--ink-3)}
+
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:9px 14px;cursor:pointer;color:var(--ink-2);font-weight:500;margin-bottom:-1px}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;cursor:pointer;font-size:12.5px;font-weight:500}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.chip b{font-weight:600;opacity:.75;margin-left:4px}
+.search{flex:1 1 220px;max-width:340px;border:1px solid var(--line);background:var(--surface);border-radius:var(--radius);padding:6px 10px}
+
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:820px}
+th{position:sticky;top:0;background:var(--sunken);text-align:left;font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+tr:last-child>td{border-bottom:0}
+td.c,th.c{text-align:center} td.r,th.r{text-align:right}
+tr.row{cursor:pointer} tr.row:hover{background:var(--sunken)}
+tr.row td:first-child{border-left:3px solid transparent}
+tr.row.s-good td:first-child{border-left-color:var(--good)} tr.row.s-warn td:first-child{border-left-color:#D9A31B}
+tr.row.s-bad td:first-child{border-left-color:var(--bad)} tr.row.s-orange td:first-child{border-left-color:#E07B1A}
+tr.row.s-violet td:first-child{border-left-color:var(--violet)} tr.row.s-info td:first-child{border-left-color:var(--info)}
+.art b{display:block;font-weight:600}
+.art span{display:block;color:var(--ink-2);font-size:12.5px;max-width:30ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{color:var(--ink-3);font-size:12px}
+.strike{color:var(--bad);font-size:12px}
+tr.detail>td{background:var(--sunken);padding:14px 16px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 22px}
+.dgrid dl{margin:0;display:grid;grid-template-columns:104px minmax(0,1fr);gap:3px 10px;font-size:13px}
+.dgrid dt{color:var(--ink-3)} .dgrid dd{margin:0;overflow-wrap:anywhere}
+.dgrid h4{margin:0 0 6px;font:600 11.5px var(--font-display);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
+.issues{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+.issues li{display:flex;gap:8px;align-items:flex-start;font-size:13px}
+.issues .pill{flex:none}
+.todo{margin-top:10px;padding:9px 12px;border-left:3px solid var(--accent);background:var(--surface);border-radius:0 6px 6px 0}
+.ctx{font-family:var(--font-mono);font-size:12.5px}
+.ctx mark{background:var(--accent-soft);color:var(--ink);padding:0 3px;border-radius:3px}
+
+.form-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.form-grid>*{min-width:0}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label,.lbl{font-weight:600;font-size:13px}
+.field input[type=text],.field input[type=number],.field textarea{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:8px 10px;width:100%}
+.field textarea{min-height:92px;resize:vertical;font-family:var(--font-mono);font-size:12.5px}
+.drop{border:1.5px dashed var(--line);border-radius:var(--radius);padding:14px;background:var(--surface);display:flex;flex-direction:column;gap:10px}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.drop-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.parse{font-size:13px;display:flex;flex-direction:column;gap:6px}
+.parse .ok{color:var(--good);font-weight:600} .parse .err{color:var(--bad);font-weight:600}
+.maps{display:flex;flex-wrap:wrap;gap:5px}
+.maps span{font-size:11.5px;background:var(--sunken);border-radius:5px;padding:2px 7px;color:var(--ink-2)}
+.preview{overflow-x:auto;border:1px solid var(--line-soft);border-radius:6px}
+.preview table{min-width:560px;font-size:12.5px}
+.preview td,.preview th{padding:5px 8px}
+details.cfg summary{cursor:pointer;font-weight:600;padding:2px 0}
+.cfg-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.checks{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px}
+.checks label{display:flex;gap:7px;align-items:center}
+.submit-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.note-box{white-space:pre-wrap;font-family:var(--font-mono);font-size:12.5px;line-height:1.6;padding:16px 18px;max-height:560px;overflow:auto;margin:0}
+.empty{padding:36px 20px;text-align:center;color:var(--ink-2)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:9px 16px;border-radius:999px;font-size:13px;z-index:30;max-width:90vw}
+.steps{counter-reset:s;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.steps li{counter-increment:s;display:flex;gap:10px;align-items:baseline}
+.steps li::before{content:counter(s);flex:none;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;display:grid;place-items:center}
+[hidden]{display:none!important}
+
+@media (max-width:900px){
+  .shell{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .rail{border-right:0;border-bottom:1px solid var(--line);max-height:210px}
+  .split,.form-grid,.cfg-grid{grid-template-columns:1fr}
+  .wrap{padding:16px 16px 48px}
+  .brand span{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <claude-header class="topbar">
+    <div class="brand"><h1>Kiểm tra textlink báo</h1><span>Rà soát link đối tác đã đi so với kế hoạch</span></div>
+    <div class="topbar-tools"><button class="btn primary" id="btn-new" type="button">+ Lượt kiểm tra mới</button></div>
+  </claude-header>
+  <div class="shell">
+    <aside class="rail" aria-label="Các lượt kiểm tra">
+      <div class="rail-head"><span class="rail-title">Các lượt kiểm tra</span></div>
+      <ul class="runs" id="runs"></ul>
+      <div class="rail-note" id="rail-note">Đang tải danh sách…</div>
+    </aside>
+    <main class="main"><div class="wrap" id="view"></div></main>
+  </div>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script src="xlsx.full.min.js"></script>
+<script>
+"use strict";
+/* ============================================================ tien ich === */
+function el(tag, attrs, ...kids){
+  const n = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)){
+    if (v == null || v === false) continue;
+    if (k === "class") n.className = v;
+    else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (k === "hidden") n.hidden = !!v;
+    else n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()){
+    if (kid == null || kid === false) continue;
+    n.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return n;
+}
+const $ = id => document.getElementById(id);
+function safeLink(url, text, cls){
+  const t = text == null ? url : text;
+  if (typeof url === "string" && /^https:\/\//i.test(url))
+    return el("a", {href: url, target: "_blank", rel: "noopener noreferrer", class: cls || null}, t);
+  return el("span", {class: cls || null}, t);
+}
+let toastTimer;
+function toast(msg){ const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 3800); }
+const stripAccents = s => String(s ?? "").normalize("NFC").replace(/đ/g, "d").replace(/Đ/g, "D").normalize("NFD").replace(/[̀-ͯ]/g, "").normalize("NFC");
+const looseKey = s => stripAccents(String(s ?? "").toLowerCase()).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+const clean = s => String(s ?? "").replace(/ /g, " ").replace(/[​﻿]/g, "").replace(/\s+/g, " ").trim();
+function fmtDate(iso){ try { const d = new Date(iso); if (isNaN(d)) return ""; return d.toLocaleString("vi-VN", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}); } catch { return ""; } }
+function hostOf(u){ try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } }
+function pathOf(u){ try { const x = new URL(u); return decodeURI(x.pathname + x.search); } catch { return u; } }
+
+/* ==================================================== doc file dau vao === */
+const PLAN_ALIASES = {
+  stt: ["stt", "so thu tu", "no", "index"],
+  desc_before: ["mo ta truoc", "mota truoc", "text truoc", "truoc", "prefix", "noi dung truoc", "mo ta dau"],
+  keyword: ["tu khoa", "tu khoa gan link", "tu khoa chinh", "anchor", "anchor text", "keyword", "key", "text gan link"],
+  desc_after: ["mo ta sau", "mota sau", "text sau", "sau", "suffix", "noi dung sau", "mo ta cuoi"],
+  dofollow: ["dofollow", "do follow", "follow", "thuoc tinh link", "rel"],
+  target_url: ["url dich", "link dich", "trang dich", "url target", "target url", "url can gan", "landing page", "url"],
+  qty: ["so link", "so luong", "so luong link", "sl", "quantity", "so bai"],
+};
+const DEP_ALIASES = {
+  stt: ["stt", "so thu tu", "no", "index"],
+  article_url: ["link", "link bao", "link bai", "link bai viet", "url bao", "duong dan", "link da dang", "link trien khai", "url bai viet", "link da di", "url"],
+  anchor_hint: ["quang cao", "anchor", "anchor text", "tu khoa", "textlink", "text link", "noi dung quang cao", "key", "tu khoa gan link"],
+  target_url_hint: ["url dich", "link dich", "trang dich", "target url", "url target"],
+};
+const FIELD_LABEL = {stt: "STT", desc_before: "Mô tả trước", keyword: "Từ khóa", desc_after: "Mô tả sau", dofollow: "Dofollow",
+  target_url: "URL đích", qty: "Số link", article_url: "Link báo", anchor_hint: "Anchor đã đi", target_url_hint: "URL đích"};
+
+function mapColumns(header, aliases){
+  const keys = header.map(looseKey), used = new Set(), map = {};
+  header.forEach((h, i) => { const raw = clean(h); if (!("stt" in map) && raw && /^[#№.]+$/.test(raw)){ map.stt = i; used.add(i); } });
+  for (const pass of [0, 1]) for (const [field, list] of Object.entries(aliases)){
+    if (field in map) continue;
+    outer: for (const a of list) for (let i = 0; i < keys.length; i++){
+      const k = keys[i]; if (used.has(i) || !k) continue;
+      if (pass === 0 ? k === a : (k.includes(a) || a.includes(k))){ map[field] = i; used.add(i); break outer; }
+    }
+  }
+  return map;
+}
+function findHeader(rows, aliases){
+  let best = 0, bestScore = -1;
+  for (let i = 0; i < Math.min(12, rows.length); i++){
+    const keys = (rows[i] || []).map(looseKey);
+    let s = 0;
+    for (const list of Object.values(aliases)) if (list.some(a => keys.some(k => k === a || (k && k.startsWith(a + " "))))) s++;
+    if (s > bestScore){ best = i; bestScore = s; }
+  }
+  return best;
+}
+const isHttp = s => /^https?:\/\//i.test(s);
+function parseTable(rows, kind){
+  const aliases = kind === "plan" ? PLAN_ALIASES : DEP_ALIASES;
+  rows = rows.filter(r => Array.isArray(r));
+  if (!rows.length) return {error: "Không đọc được dòng nào."};
+  const h = findHeader(rows, aliases), map = mapColumns(rows[h].map(x => String(x ?? "")), aliases);
+  const need = kind === "plan" ? "target_url" : "article_url";
+  if (!(need in map)) return {error: kind === "plan"
+    ? "Không tìm thấy cột URL đích. Dòng tiêu đề cần có cột tên kiểu “URL đích” hoặc “Link đích”."
+    : "Không tìm thấy cột link bài báo. Dòng tiêu đề cần có cột tên kiểu “LINK” hoặc “Link báo”."};
+  const cell = (r, f) => { if (!(f in map)) return ""; let v = clean(r[map[f]]); if (/^-?\d+\.0$/.test(v)) v = v.slice(0, -2); return v; };
+  const out = [];
+  for (let i = h + 1; i < rows.length; i++){
+    const r = rows[i] || [];
+    if (kind === "plan"){
+      const url = cell(r, "target_url"); if (!isHttp(url)) continue;
+      const q = parseInt(cell(r, "qty").replace(",", "."), 10), df = looseKey(cell(r, "dofollow"));
+      out.push({stt: cell(r, "stt") || String(out.length + 1), desc_before: cell(r, "desc_before"), keyword: cell(r, "keyword"),
+        desc_after: cell(r, "desc_after"), dofollow: !["0", "khong", "no", "n", "false", "nofollow", "no follow"].includes(df),
+        target_url: url, qty: q > 0 ? q : 1});
+    } else {
+      const url = cell(r, "article_url"); if (!isHttp(url)) continue;
+      out.push({stt: cell(r, "stt") || String(out.length + 1), article_url: url, anchor_hint: cell(r, "anchor_hint"), target_url_hint: cell(r, "target_url_hint")});
+    }
+  }
+  if (!out.length) return {error: kind === "plan" ? "Không có dòng nào có URL đích bắt đầu bằng http." : "Không có dòng nào có link bắt đầu bằng http."};
+  return {rows: out, map, header: rows[h]};
+}
+function sheetRows(wb){ const ws = wb.Sheets[wb.SheetNames[0]]; return XLSX.utils.sheet_to_json(ws, {header: 1, raw: false, defval: ""}); }
+async function rowsFromFile(file){
+  const buf = await file.arrayBuffer();
+  if (/\.(csv|tsv|txt)$/i.test(file.name)){
+    let text = new TextDecoder("utf-8").decode(buf);
+    return sheetRows(XLSX.read(text, {type: "string", raw: true}));
+  }
+  return sheetRows(XLSX.read(buf, {type: "array"}));
+}
+function rowsFromText(text){
+  if (text.includes("\t")) return sheetRows(XLSX.read(text, {type: "string", raw: true, FS: "\t"}));
+  // dan moi dong mot link
+  const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  if (lines.length && lines.every(isHttp)) return [["LINK"], ...lines.map(l => [l])];
+  return sheetRows(XLSX.read(text, {type: "string", raw: true}));
+}
+
+/* ========================================================= cau hinh mau === */
+const DEFAULTS = {
+  topicCore: ["điện mặt trời", "điện năng lượng mặt trời", "năng lượng mặt trời", "điện áp mái", "pin mặt trời", "tấm pin", "inverter", "biến tần", "solar", "đèn năng lượng mặt trời"],
+  topicRelated: ["năng lượng tái tạo", "năng lượng xanh", "năng lượng sạch", "điện gió", "điện sạch", "EVN", "hóa đơn tiền điện", "tiết kiệm điện", "net zero", "giảm phát thải", "tín chỉ carbon", "chuyển đổi xanh", "quy hoạch điện", "ESCO", "PPA", "lưu trữ năng lượng", "BESS", "trạm sạc"],
+  topicToxic: ["cá độ", "casino", "nổ hũ", "lô đề", "game bài", "cá cược", "nhà cái", "kèo nhà cái", "vay tiền nhanh", "vay nóng", "sex", "phim 18"],
+  tier1: ["vnexpress.net", "tuoitre.vn", "thanhnien.vn", "dantri.com.vn", "vietnamnet.vn", "nld.com.vn", "laodong.vn", "tienphong.vn", "znews.vn", "vtv.vn", "vov.vn", "vtcnews.vn", "cafef.vn", "cafebiz.vn", "vneconomy.vn", "baochinhphu.vn", "nhandan.vn", "sggp.org.vn", "plo.vn", "24h.com.vn", "soha.vn", "kenh14.vn", "danviet.vn", "baodautu.vn", "thesaigontimes.vn", "baogiaothong.vn", "suckhoedoisong.vn"],
+  tier2: ["1thegioi.vn", "congthuong.vn", "petrotimes.vn", "nangluongvietnam.vn", "kinhtemoitruong.vn", "moitruongvadothi.vn", "diendandoanhnghiep.vn", "nhipcaudautu.vn", "vietnamfinance.vn", "markettimes.vn", "baocantho.com.vn", "baovanhoa.vn", "baodansinh.vn", "nguoiduatin.vn", "thuonghieucongluan.com.vn", "doanhnghiephoinhap.vn", "tapchicongthuong.vn", "vietnambiz.vn", "theleader.vn"],
+  overTolerance: 3, checkScope: true, checkDest: true,
+};
+function loadSavedCfg(){ try { const s = JSON.parse(localStorage.getItem("tlc.cfg") || "null"); return s && typeof s === "object" ? {...DEFAULTS, ...s} : {...DEFAULTS}; } catch { return {...DEFAULTS}; } }
+function saveCfg(c){ try { localStorage.setItem("tlc.cfg", JSON.stringify(c)); } catch {} }
+const splitList = s => String(s || "").split(/[\n,;]+/).map(clean).filter(Boolean);
+
+/* ============================================================ trang thai === */
+const S = {db: null, user: null, comments: null, downloads: null, uid: null, canWrite: null, dbState: "loading",
+  jobs: [], current: null, view: "loading", tab: "links", filter: "ALL", q: "", open: new Set(),
+  results: {}, loadingResults: {}, form: {plan: null, dep: null, planName: "", depName: "", name: "", busy: false},
+  claude: "off"};
+
+const ACT = {
+  "GIỮ": {cls: "good", seg: "seg-good"}, "SỬA": {cls: "warn", seg: "seg-warn"},
+  "GỠ": {cls: "bad", seg: "seg-bad"}, "GỠ & BÙ": {cls: "bad", seg: "seg-bad"},
+  "GẮN LẠI / BÙ": {cls: "orange", seg: "seg-orange"}, "LOẠI KHỎI DANH SÁCH": {cls: "orange", seg: "seg-orange"},
+  "BỎ BỚT (dư)": {cls: "violet", seg: "seg-violet"}, "XÁC NHẬN LẠI": {cls: "info", seg: "seg-info"},
+  "KIỂM TRA TAY": {cls: "info", seg: "seg-info"}, "BỎ DÒNG TRÙNG": {cls: "", seg: "seg-mute"},
+};
+const ACT_ORDER = ["GỠ & BÙ", "GỠ", "GẮN LẠI / BÙ", "LOẠI KHỎI DANH SÁCH", "SỬA", "BỎ BỚT (dư)", "XÁC NHẬN LẠI", "KIỂM TRA TAY", "BỎ DÒNG TRÙNG", "GIỮ"];
+const SEV = {"GỠ": "bad", "THIẾU": "orange", "SỬA": "warn", "LƯU Ý": "", "THÔNG TIN": "info"};
+const STATUS = {
+  queued: {text: "Chờ chạy", cls: "info"}, running: {text: "Đang chạy", cls: "warn"},
+  done: {text: "Xong", cls: "good"}, error: {text: "Lỗi", cls: "bad"},
+};
+const actPill = a => el("span", {class: "pill " + ((ACT[a] || {}).cls || "")}, a || "—");
+
+/* ========================================================== cot ben trai === */
+function renderRail(){
+  const ul = $("runs"); ul.replaceChildren();
+  for (const j of S.jobs){
+    const st = STATUS[j.status] || STATUS.queued;
+    const meta = [fmtDate(j.createdAt), j.deployedCount != null ? j.deployedCount + " link" : null, j.sample ? "dữ liệu mẫu" : null].filter(Boolean).join(" · ");
+    ul.append(el("li", null, el("button", {class: "run", type: "button", "aria-current": S.view === "job" && S.current === j.id ? "true" : null, onclick: () => openJob(j.id)},
+      el("div", {class: "run-name"}, el("span", null, j.name || "Lượt chưa đặt tên"),
+        el("span", {class: "pill " + st.cls}, (j.status === "running" || j.status === "queued") ? el("i", {class: "dot pulse"}) : null, st.text)),
+      el("div", {class: "run-meta"}, meta))));
+  }
+  const note = $("rail-note");
+  if (S.dbState === "loading") note.textContent = "Đang tải danh sách…";
+  else if (S.dbState === "none") note.textContent = "Chưa kết nối được kho dữ liệu của trang nên chưa xem được các lượt đã chạy.";
+  else if (S.dbState === "slow") note.textContent = "Chưa lấy được dữ liệu mới nhất, danh sách có thể đã cũ.";
+  else if (!S.jobs.length) note.textContent = "Chưa có lượt kiểm tra nào.";
+  else note.textContent = "";
+}
+
+/* ======================================================= dieu huong ===== */
+function go(){
+  const v = $("view");
+  if (S.view === "new") v.replaceChildren(...viewNew().filter(Boolean));
+  else if (S.view === "job") v.replaceChildren(...viewJob().filter(Boolean));
+  else v.replaceChildren(el("div", {class: "card empty"}, "Đang tải…"));
+  renderRail();
+}
+function openJob(id){ S.view = "job"; S.current = id; S.tab = "links"; S.filter = "ALL"; S.q = ""; S.open = new Set(); try { location.hash = "luot-" + id; } catch {} ensureResults(id); go(); $("view").parentElement.scrollTop = 0; }
+function openNew(){ S.view = "new"; S.current = null; try { location.hash = "moi"; } catch {} go(); }
+$("btn-new").addEventListener("click", openNew);
+
+/* ====================================================== man hinh tao moi === */
+function sourceBox(kind){
+  const f = S.form, key = kind === "plan" ? "plan" : "dep", nameKey = kind === "plan" ? "planName" : "depName";
+  const title = kind === "plan" ? "1. Kế hoạch đã gửi đối tác" : "2. Danh sách link đối tác đã đi";
+  const need = kind === "plan" ? "Cần cột URL đích và Từ khóa. Có thể kèm Mô tả trước, Mô tả sau, Dofollow, Số link."
+                               : "Cần cột LINK (bài báo). Nên kèm cột QUẢNG CÁO là anchor đã đi.";
+  const fileIn = el("input", {type: "file", id: "file-" + kind, accept: ".xlsx,.xls,.csv,.tsv,.txt", hidden: true,
+    onchange: async e => { const file = e.target.files[0]; if (file) await take(file); }});
+  const ta = el("textarea", {id: "paste-" + kind, rows: 4, placeholder: "Hoặc bôi đen cả bảng trong Google Sheets (gồm dòng tiêu đề), Ctrl+C rồi dán vào đây"});
+  ta.addEventListener("input", () => { const t = ta.value; if (!t.trim()){ f[key] = null; refresh(); return; }
+    try { f[key] = parseTable(rowsFromText(t), kind); f[nameKey] = "dán từ bảng tính"; } catch { f[key] = {error: "Không đọc được nội dung đã dán."}; } refresh(); });
+  async function take(file){
+    try { f[key] = parseTable(await rowsFromFile(file), kind); f[nameKey] = file.name; ta.value = ""; }
+    catch { f[key] = {error: "Không đọc được file. Hãy dùng .xlsx hoặc .csv."}; }
+    refresh();
+  }
+  const result = el("div", {class: "parse", id: "parse-" + kind});
+  function refresh(){ result.replaceChildren(...parseSummary(kind)); updateSubmit(); }
+  const box = el("div", {class: "drop",
+    ondragover: e => { e.preventDefault(); box.classList.add("over"); },
+    ondragleave: () => box.classList.remove("over"),
+    ondrop: async e => { e.preventDefault(); box.classList.remove("over"); const file = e.dataTransfer.files[0]; if (file) await take(file); }},
+    el("div", {class: "drop-head"}, el("span", {class: "lbl"}, title), el("span", {class: "hint"}, need)),
+    el("div", {class: "drop-actions"}, el("button", {class: "btn", type: "button", onclick: () => fileIn.click()}, "Chọn file .xlsx / .csv"),
+      el("span", {class: "hint"}, "hoặc kéo-thả file vào khung này"), fileIn),
+    ta, result);
+  setTimeout(refresh, 0);
+  return box;
+}
+function parseSummary(kind){
+  const p = kind === "plan" ? S.form.plan : S.form.dep;
+  if (!p) return [];
+  if (p.error) return [el("span", {class: "err"}, p.error)];
+  const rows = p.rows, out = [];
+  if (kind === "plan"){
+    const total = rows.reduce((a, r) => a + r.qty, 0), urls = new Set(rows.map(r => r.target_url)).size;
+    out.push(el("span", {class: "ok"}, `Đọc được ${rows.length} dòng kế hoạch, tổng ${total} link, ${urls} URL đích.`));
+  } else {
+    const doms = new Set(rows.map(r => hostOf(r.article_url))).size, noAnchor = rows.filter(r => !r.anchor_hint).length;
+    out.push(el("span", {class: "ok"}, `Đọc được ${rows.length} link trên ${doms} đầu báo.`));
+    if (noAnchor) out.push(el("span", {class: "hint"}, `${noAnchor} dòng không có anchor: công cụ sẽ tự lấy link đầu tiên tìm thấy trên bài.`));
+  }
+  out.push(el("div", {class: "maps"}, Object.keys(p.map).map(k => el("span", null, `${FIELD_LABEL[k] || k} ← “${clean(p.header[p.map[k]])}”`))));
+  const cols = kind === "plan" ? ["stt", "desc_before", "keyword", "desc_after", "target_url", "qty"] : ["stt", "article_url", "anchor_hint"];
+  out.push(el("div", {class: "preview"}, el("table", null,
+    el("thead", null, el("tr", null, cols.map(c => el("th", null, FIELD_LABEL[c])))),
+    el("tbody", null, rows.slice(0, 4).map(r => el("tr", null, cols.map(c => el("td", {class: /url/.test(c) ? "mono" : null}, String(r[c] ?? ""))))),
+      rows.length > 4 ? el("tr", null, el("td", {colspan: cols.length, class: "hint"}, `… và ${rows.length - 4} dòng nữa`)) : null))));
+  if (kind === "dep" && S.form.plan && S.form.plan.rows){
+    const kw = new Set(S.form.plan.rows.map(r => looseKey(r.keyword)));
+    const withA = rows.filter(r => r.anchor_hint), hit = withA.filter(r => kw.has(looseKey(r.anchor_hint))).length;
+    if (withA.length) out.push(el("span", {class: "hint"}, `Đối chiếu nhanh: ${hit}/${withA.length} anchor trùng nguyên văn một từ khóa trong kế hoạch` + (hit < withA.length ? `, ${withA.length - hit} anchor khác sẽ được so khớp gần đúng khi chạy.` : ".")));
+  }
+  return out;
+}
+function updateSubmit(){
+  const b = $("btn-submit"); if (!b) return;
+  const f = S.form, ok = f.plan && f.plan.rows && f.dep && f.dep.rows && !f.busy && S.db && S.canWrite !== false;
+  b.disabled = !ok;
+  const d = $("target-domain");
+  if (d && !d.dataset.touched && f.plan && f.plan.rows){
+    const c = {}; f.plan.rows.forEach(r => { const h = hostOf(r.target_url); c[h] = (c[h] || 0) + 1; });
+    d.value = Object.keys(c).sort((a, b2) => c[b2] - c[a])[0] || "";
+  }
+}
+function viewNew(){
+  const cfg = loadSavedCfg();
+  const ta = (id, label, arr, hint) => el("div", {class: "field"}, el("label", {for: id}, label), el("textarea", {id, rows: 5}, arr.join("\n")), hint ? el("span", {class: "hint"}, hint) : null);
+  const blocked = !S.db ? (S.dbState === "loading" ? "Đang kết nối kho dữ liệu của trang…" : "Trang chưa kết nối được kho dữ liệu nên chưa gửi được lượt kiểm tra. Hãy mở trang này trong Claude khi đã đăng nhập.")
+    : (S.canWrite === false ? "Tài khoản của bạn chỉ có quyền xem trang này. Hãy nhờ chủ trang cấp quyền Contributor để gửi lượt kiểm tra." : "");
+  return [
+    el("div", {class: "page-head"}, el("div", null, el("h2", null, "Lượt kiểm tra mới"),
+      el("p", null, "Đưa vào kế hoạch đã gửi đối tác và danh sách link đối tác báo đã đi. Công cụ mở từng bài báo, đối chiếu với kế hoạch và đề xuất giữ, sửa, gỡ, bù hoặc bỏ bớt."))),
+    blocked ? el("div", {class: "banner warn"}, el("div", {class: "grow"}, blocked)) : null,
+    el("div", {class: "card card-pad"}, el("div", {class: "form-grid"},
+      el("div", {class: "field"}, el("label", {for: "job-name"}, "Tên lượt kiểm tra"),
+        el("input", {type: "text", id: "job-name", maxlength: 80, placeholder: "Ví dụ: Tech South – đợt textlink tháng 12", value: S.form.name, oninput: e => S.form.name = e.target.value})),
+      el("div", {class: "field"}, el("label", {for: "target-domain"}, "Site đích"),
+        el("input", {type: "text", id: "target-domain", placeholder: "Tự lấy từ URL đích trong kế hoạch", oninput: e => e.target.dataset.touched = "1"})))),
+    el("div", {class: "form-grid"}, sourceBox("plan"), sourceBox("dep")),
+    el("div", {class: "card card-pad"}, el("details", {class: "cfg"},
+      el("summary", null, "Cấu hình chấm điểm (chủ đề, phân hạng báo, ngưỡng dư)"),
+      el("p", {class: "hint"}, "Mỗi dòng một mục. Bộ từ khóa mặc định dành cho ngành điện mặt trời: đổi lại khi kiểm tra cho ngành khác."),
+      el("div", {class: "cfg-grid"},
+        ta("cfg-core", "Từ khóa chủ đề lõi", cfg.topicCore, "Bài nhắc các từ này là đúng chủ đề."),
+        ta("cfg-related", "Từ khóa cùng ngành", cfg.topicRelated, "Liên quan vừa phải."),
+        ta("cfg-toxic", "Chủ đề cấm", cfg.topicToxic, "Bài chứa các từ này bị xếp sai chủ đề nghiêm trọng."),
+        ta("cfg-t1", "Đầu báo hạng 1 (báo lớn)", cfg.tier1),
+        ta("cfg-t2", "Đầu báo hạng 2 (chuyên ngành, địa phương)", cfg.tier2, "Đầu báo không có trong hai danh sách được tính hạng 3."),
+        el("div", {class: "field"}, el("label", {for: "cfg-tol"}, "Số link dư được chấp nhận mỗi anchor"),
+          el("input", {type: "number", id: "cfg-tol", min: 0, max: 50, value: cfg.overTolerance}),
+          el("span", {class: "hint"}, "Dư nhiều hơn số này thì đề nghị bỏ bớt link điểm thấp nhất."))),
+      el("div", {class: "checks"},
+        el("label", null, el("input", {type: "checkbox", id: "cfg-scope", checked: cfg.checkScope ? true : null}), "Dò phạm vi lặp (link có bị nhân bản ra nhiều trang không)"),
+        el("label", null, el("input", {type: "checkbox", id: "cfg-dest", checked: cfg.checkDest ? true : null}), "Bấm thử từng link đích")))),
+    el("div", {class: "submit-row"},
+      el("button", {class: "btn primary", id: "btn-submit", type: "button", disabled: true, onclick: submitJob}, "Gửi kiểm tra"),
+      el("span", {class: "hint", id: "submit-hint"}, "Thời gian chạy tùy số link: khoảng 2–3 giây mỗi bài báo.")),
+  ];
+}
+function readCfg(){
+  const c = {topicCore: splitList($("cfg-core").value), topicRelated: splitList($("cfg-related").value), topicToxic: splitList($("cfg-toxic").value),
+    tier1: splitList($("cfg-t1").value), tier2: splitList($("cfg-t2").value),
+    overTolerance: Math.max(0, parseInt($("cfg-tol").value, 10) || 0), checkScope: $("cfg-scope").checked, checkDest: $("cfg-dest").checked};
+  saveCfg(c);
+  return {...c, tier3: [], targetDomain: clean($("target-domain").value).replace(/^https?:\/\//i, "").replace(/\/.*$/, "")};
+}
+async function submitJob(ev){
+  const f = S.form; if (!S.db || !f.plan?.rows || !f.dep?.rows || f.busy) return;
+  const btn = ev.currentTarget; f.busy = true; btn.disabled = true; btn.textContent = "Đang gửi…";
+  const id = "j" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const cfg = readCfg(), name = clean(f.name) || ("Lượt " + new Date().toLocaleDateString("vi-VN"));
+  try {
+    const base = S.db.doc("jobs/" + id), CH = 150;
+    for (const [kind, rows] of [["plan", f.plan.rows], ["deployed", f.dep.rows]])
+      for (let i = 0, n = 0; i < rows.length; i += CH, n++)
+        await base.collection("input").doc(kind + "-" + String(n).padStart(3, "0")).set({kind, idx: n, rows: rows.slice(i, i + CH)});
+    await base.set({id, name, status: "queued", createdAt: new Date().toISOString(), createdBy: S.uid || "", config: cfg,
+      planName: f.planName, deployedName: f.depName, planCount: f.plan.rows.length,
+      planTotal: f.plan.rows.reduce((a, r) => a + r.qty, 0), deployedCount: f.dep.rows.length});
+  } catch (e){
+    f.busy = false; btn.disabled = false; btn.textContent = "Gửi kiểm tra";
+    toast(e && e.code === "invalid_argument" ? "Không lưu được: tài khoản chưa có quyền ghi, hoặc dữ liệu quá lớn." : "Chưa gửi được, hãy thử lại sau ít phút.");
+    return;
+  }
+  const called = await callClaude(id, name, btn);
+  S.form = {plan: null, dep: null, planName: "", depName: "", name: "", busy: false};
+  if (!S.jobs.some(j => j.id === id)) S.jobs.unshift({id, name, status: "queued", createdAt: new Date().toISOString(), deployedCount: f.dep.rows.length});
+  openJob(id);
+  toast(called ? "Đã gửi và gọi Claude chạy lượt này." : "Đã đưa lượt kiểm tra vào hàng chờ.");
+}
+async function refreshClaude(){
+  try { S.claude = S.comments && S.comments.canSendToClaude ? await S.comments.canSendToClaude() : "off"; } catch { S.claude = "off"; }
+}
+async function callClaude(id, name, anchorEl){
+  if (!S.comments || !S.comments.sendToClaude) return false;
+  try {
+    await refreshClaude(); if (S.claude !== "available") return false;
+    const anchor = await S.comments.anchorFor(anchorEl || $("btn-new"));
+    await S.comments.sendToClaude({anchor, text: `Chạy lượt kiểm tra textlink ${id} (${name}).`});
+    return true;
+  } catch { return false; }
+}
+
+/* ===================================================== tai ket qua ===== */
+async function ensureResults(id){
+  const job = S.jobs.find(j => j.id === id);
+  if (!S.db || !job || job.status !== "done" || S.results[id] || S.loadingResults[id]) return;
+  S.loadingResults[id] = true;
+  try {
+    const snap = await S.db.collection("jobs/" + id + "/results").get();
+    let meta = null; const chunks = [];
+    for (const d of snap.docs){ const x = d.data(); if (!x) continue; if (d.id === "meta") meta = x; else if (Array.isArray(x.checks)) chunks.push(x); }
+    chunks.sort((a, b) => (a.idx || 0) - (b.idx || 0));
+    S.results[id] = {checks: chunks.flatMap(c => c.checks), meta: meta || {planStats: [], note: ""}};
+  } catch { S.results[id] = {error: true}; }
+  S.loadingResults[id] = false;
+  if (S.view === "job" && S.current === id) go();
+}
+
+/* ====================================================== man hinh ket qua === */
+function viewJob(){
+  const job = S.jobs.find(j => j.id === S.current);
+  if (!job) return [el("div", {class: "card empty"}, S.dbState === "loading" ? "Đang tải…" : "Không tìm thấy lượt kiểm tra này. Có thể nó đã bị xóa.")];
+  const st = STATUS[job.status] || STATUS.queued, res = S.results[job.id];
+  const head = el("div", {class: "page-head"},
+    el("div", null, el("h2", null, job.name || "Lượt kiểm tra"),
+      el("p", null, [job.sample ? "Dữ liệu mẫu giả lập, dùng để xem cách đọc kết quả." : null,
+        job.targetDomain ? "Site đích: " + job.targetDomain : null, fmtDate(job.createdAt) ? "Tạo lúc " + fmtDate(job.createdAt) : null].filter(Boolean).join(" · "))),
+    el("div", {class: "actions"},
+      job.status === "done" && S.downloads && job.fileChunks ? el("button", {class: "btn", type: "button", onclick: e => downloadXlsx(job, e.currentTarget)}, "Tải báo cáo Excel") : null,
+      !job.sample && S.canWrite !== false && S.db ? el("button", {class: "btn ghost danger", type: "button", onclick: e => confirmDelete(job, e.currentTarget)}, "Xóa lượt này") : null));
+  if (job.status === "queued" || job.status === "running") return [head, waitingCard(job, st)];
+  if (job.status === "error") return [head, el("div", {class: "banner bad"}, el("div", {class: "grow"}, el("strong", null, "Lượt kiểm tra bị lỗi"), job.error || "Không rõ nguyên nhân."))];
+  if (!res) return [head, el("div", {class: "card empty"}, "Đang tải kết quả…")];
+  if (res.error) return [head, el("div", {class: "banner bad"}, el("div", {class: "grow"}, "Không tải được kết quả. Hãy mở lại lượt này sau ít phút."))];
+  return [head, ...summaryBlock(job, res), tabsBlock(job, res)];
+}
+function waitingCard(job, st){
+  const running = job.status === "running";
+  const btn = S.claude === "available" && !running ? el("button", {class: "btn primary", type: "button", onclick: async e => {
+    const b = e.currentTarget; b.disabled = true; const ok = await callClaude(job.id, job.name, b);
+    toast(ok ? "Đã gọi Claude chạy lượt này." : "Chưa gọi được Claude từ trang. Hãy nhắn trong cuộc trò chuyện với Claude: chạy lượt " + job.id); b.disabled = false; }}, "Gọi Claude chạy ngay") : null;
+  return el("div", {class: "card card-pad"},
+    el("div", {style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap"}, el("span", {class: "pill " + st.cls}, el("i", {class: "dot pulse"}), st.text),
+      el("h3", null, running ? "Đang mở từng bài báo để kiểm tra" : "Lượt kiểm tra đang trong hàng chờ")),
+    el("p", {style: "color:var(--ink-2);max-width:68ch"}, running
+      ? `Đang rà soát ${job.deployedCount || ""} link. Trang tự cập nhật khi có kết quả, bạn không cần tải lại.`
+      : `Đã lưu ${job.planCount || 0} dòng kế hoạch và ${job.deployedCount || 0} link. Trình duyệt không được phép tự mở các trang báo, nên việc tải bài do một phiên Claude làm thay rồi trả kết quả về đây.`),
+    running ? null : el("ol", {class: "steps"},
+      el("li", null, "Lượt kiểm tra đã nằm trong hàng chờ của trang này."),
+      el("li", null, S.claude === "available" ? "Bấm nút bên dưới để gọi Claude chạy, hoặc chờ lượt chạy định kỳ." : "Chủ trang (hoặc lượt chạy định kỳ) sẽ nhận và chạy lượt này."),
+      el("li", null, "Khi chạy xong, kết quả hiện ngay tại đây và trong danh sách bên trái.")),
+    btn ? el("div", {style: "margin-top:14px"}, btn) : null,
+    el("p", {class: "hint mono", style: "margin-bottom:0"}, "Mã lượt: " + job.id));
+}
+function summaryBlock(job, res){
+  const s = job.summary || {}, diff = (s.valid || 0) - (s.planTotal || 0);
+  const kpi = (cls, v, label, small) => el("div", {class: "kpi " + cls}, el("b", {class: "num"}, String(v ?? 0)), el("span", null, label), small ? el("small", null, small) : null);
+  const counts = {}; res.checks.forEach(c => counts[c.action] = (counts[c.action] || 0) + 1);
+  const total = res.checks.length || 1;
+  const groups = [["Giữ", "seg-good", ["GIỮ"]], ["Sửa", "seg-warn", ["SỬA"]], ["Gỡ", "seg-bad", ["GỠ", "GỠ & BÙ"]],
+    ["Không có link", "seg-orange", ["GẮN LẠI / BÙ", "LOẠI KHỎI DANH SÁCH"]], ["Bỏ bớt", "seg-violet", ["BỎ BỚT (dư)"]],
+    ["Xác nhận / kiểm tra tay", "seg-info", ["XÁC NHẬN LẠI", "KIỂM TRA TAY"]], ["Dòng trùng", "seg-mute", ["BỎ DÒNG TRÙNG"]]]
+    .map(([name, seg, acts]) => ({name, seg, n: acts.reduce((a, k) => a + (counts[k] || 0), 0)})).filter(g => g.n);
+  return [
+    el("div", {class: "kpis"},
+      kpi("accent", s.planTotal, "Link theo kế hoạch", (s.planRows || 0) + " dòng anchor"),
+      kpi("", s.reported, "Đối tác báo đã đi", (s.uniqueArticles || 0) + " bài báo"),
+      kpi(diff < 0 ? "bad" : "good", s.valid, "Link hợp lệ", (diff >= 0 ? "+" : "") + diff + " so với kế hoạch"),
+      kpi(s.shortage ? "bad" : "good", s.shortage, "Cần bù"),
+      kpi(s.remove ? "bad" : "good", s.remove, "Cần gỡ"),
+      kpi(s.fix ? "warn" : "good", s.fix, "Cần sửa"),
+      kpi(s.readd ? "orange" : "good", s.readd, "Báo có, không có link"),
+      kpi(s.trim ? "violet" : "good", s.trim, "Dư, đề nghị bỏ"),
+      kpi(s.manual ? "info" : "good", s.manual, "Cần kiểm tra tay")),
+    el("div", {class: "split"},
+      el("div", {class: "card card-pad"}, el("h3", null, "Kết luận"),
+        el("ul", {class: "bullets"}, (job.conclusions || []).map(t => el("li", null, t)))),
+      el("div", {class: "card card-pad"}, el("h3", null, "Đề xuất cho " + res.checks.length + " link"),
+        el("div", {class: "bar", role: "img", "aria-label": groups.map(g => g.name + " " + g.n).join(", ")}, groups.map(g => el("i", {class: g.seg, style: "width:" + (g.n / total * 100) + "%"}))),
+        el("div", {class: "legend"}, groups.map(g => el("span", null, el("i", {class: g.seg}), g.name + " ", el("b", {class: "num"}, String(g.n))))),
+        s.indexUnknown ? el("p", {class: "hint", style: "margin:12px 0 0"}, `${s.indexUnknown} bài chưa xác nhận được index tự động: mở từng dòng và bấm “Kiểm tra trên Google”.`) : null)),
+  ];
+}
+function tabsBlock(job, res){
+  const tabs = [["links", "Từng link"], ["plan", "Theo kế hoạch"], ["media", "Theo đầu báo"], ["note", "Gửi đối tác"]];
+  const body = el("div", {style: "display:flex;flex-direction:column;gap:12px"});
+  const draw = () => body.replaceChildren(...(S.tab === "links" ? tabLinks(res, draw) : S.tab === "plan" ? tabPlan(res) : S.tab === "media" ? tabMedia(res) : tabNote(res)));
+  const bar = el("div", {class: "tabs", role: "tablist"}, tabs.map(([k, label]) => el("button", {class: "tab", type: "button", role: "tab", "aria-selected": S.tab === k ? "true" : "false",
+    onclick: e => { S.tab = k; bar.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", "false")); e.currentTarget.setAttribute("aria-selected", "true"); draw(); }}, label)));
+  draw();
+  return el("div", {style: "display:flex;flex-direction:column;gap:12px"}, bar, body);
+}
+function tabLinks(res, redraw){
+  const counts = {}; res.checks.forEach(c => counts[c.action] = (counts[c.action] || 0) + 1);
+  const q = looseKey(S.q);
+  const list = res.checks.filter(c => (S.filter === "ALL" || c.action === S.filter) &&
+    (!q || looseKey([c.url, c.anchor, c.anchorReported, c.title, c.planKeyword].join(" ")).includes(q)));
+  const chip = (k, label, n) => el("button", {class: "chip", type: "button", "aria-pressed": S.filter === k ? "true" : "false", onclick: () => { S.filter = k; redraw(); }}, label, el("b", {class: "num"}, String(n)));
+  const search = el("input", {class: "search", type: "search", id: "q", placeholder: "Tìm theo link, anchor, tiêu đề…", value: S.q, "aria-label": "Tìm trong danh sách link"});
+  search.addEventListener("input", () => { S.q = search.value; const pos = search.selectionStart; redraw(); const n = $("q"); if (n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } });
+  const tbody = el("tbody");
+  for (const c of list){
+    const key = c.stt + "|" + c.url, a = ACT[c.action] || {}, open = S.open.has(key);
+    const anchorCell = c.hasLink
+      ? [el("div", null, c.anchor || "(link ảnh, không có chữ)"), c.anchorStatus && c.anchorStatus !== "—" && c.anchorStatus !== "Khớp chính xác" ? el("div", {class: "strike"}, c.anchorStatus + (c.planKeyword ? " · kế hoạch: " + c.planKeyword : "")) : null]
+      : [el("span", {class: "sub"}, "Không tìm thấy link"), c.anchorReported ? el("div", {class: "sub"}, "Đối tác báo: " + c.anchorReported) : null];
+    const idxCls = c.index === "Đã index" ? "good" : (c.index === "Chưa index" || c.index === "Bị chặn index") ? "bad" : "";
+    const tr = el("tr", {class: "row s-" + (a.cls || "mute"), tabindex: 0, "aria-expanded": open ? "true" : "false"},
+      el("td", {class: "num c"}, c.stt),
+      el("td", {class: "art"}, el("b", null, c.domain), el("span", {title: c.url}, c.title || pathOf(c.url))),
+      el("td", null, actPill(c.action)),
+      el("td", {class: "c"}, el("span", {class: "pill " + (c.http === "200" ? "good" : /^(4|5|Lỗi)/.test(c.http) ? "bad" : "warn")}, c.http.length > 12 ? "Lỗi" : c.http)),
+      el("td", null, el("span", {class: "pill " + idxCls}, c.index || "—")),
+      el("td", null, anchorCell),
+      el("td", null, c.placement || el("span", {class: "sub"}, "—"), c.scope && /Nhân bản|Sitewide/.test(c.scope) ? el("div", {class: "strike"}, c.scope) : null),
+      el("td", {class: "num c"}, c.topicScore == null ? "—" : String(c.topicScore)),
+      el("td", {class: "num c"}, c.quality == null ? "—" : el("span", null, el("b", null, String(c.quality)), " ", el("span", {class: "sub"}, c.grade))));
+    const toggle = () => { open ? S.open.delete(key) : S.open.add(key); redraw(); };
+    tr.addEventListener("click", e => { if (!e.target.closest("a")) toggle(); });
+    tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); toggle(); } });
+    tbody.append(tr);
+    if (open) tbody.append(el("tr", {class: "detail"}, el("td", {colspan: 9}, detail(c))));
+  }
+  if (!list.length) tbody.append(el("tr", null, el("td", {colspan: 9, class: "empty"}, "Không có link nào khớp bộ lọc.")));
+  return [
+    el("div", {class: "toolbar"}, chip("ALL", "Tất cả", res.checks.length), ACT_ORDER.filter(k => counts[k]).map(k => chip(k, k, counts[k])), search),
+    el("div", {class: "table-wrap"}, el("table", null, el("thead", null, el("tr", null,
+      el("th", {class: "c"}, "#"), el("th", null, "Bài báo"), el("th", null, "Đề xuất"), el("th", {class: "c"}, "HTTP"), el("th", null, "Index"),
+      el("th", null, "Anchor trên trang"), el("th", null, "Vị trí"), el("th", {class: "c", title: "Mức liên quan chủ đề, thang 100"}, "Chủ đề"), el("th", {class: "c", title: "Điểm chất lượng, thang 100"}, "Điểm"))), tbody)),
+    el("p", {class: "hint", style: "margin:0"}, "Bấm vào một dòng để xem đầy đủ: URL đích, ngữ cảnh quanh link, căn cứ chấm chủ đề và việc cần làm."),
+  ];
+}
+function detail(c){
+  const dl = (title, pairs) => el("div", null, el("h4", null, title), el("dl", null, pairs.filter(p => p && p[1] != null && p[1] !== "").flatMap(([k, v]) => [el("dt", null, k), el("dd", null, v)])));
+  const ctx = c.hasLink ? el("span", {class: "ctx"}, c.before ? "…" + c.before + " " : "", el("mark", null, c.anchor || "(ảnh)"), c.after ? " " + c.after + "…" : "") : null;
+  return el("div", null,
+    c.actionDetail ? el("div", {class: "todo"}, el("strong", null, "Việc cần làm: "), c.actionDetail) : null,
+    el("div", {class: "dgrid", style: c.actionDetail ? "margin-top:12px" : null},
+      dl("Bài báo", [["Link", safeLink(c.url, null, "mono")], ["Đầu báo", c.domain + " · " + c.tierLabel], ["Chuyên mục", c.category],
+        ["Mã HTTP", c.http + (c.chain && c.chain !== c.http ? " (chuỗi: " + c.chain + ")" : "")], c.finalUrl ? ["Chuyển tới", safeLink(c.finalUrl, null, "mono")] : null,
+        ["Index", [c.index, c.indexDetail ? " · " + c.indexDetail : "", " ", safeLink(c.indexQuery, "Kiểm tra trên Google")]]]),
+      dl("Link và anchor", [["Anchor trên trang", c.anchor], ["Đối tác báo", c.anchorReported], ["Theo kế hoạch", c.planKeyword ? c.planKeyword + " (dòng " + c.planStt + ")" : "Không khớp dòng nào"],
+        ["Kết quả anchor", c.anchorStatus + (c.anchorSim != null ? " · giống " + c.anchorSim + "%" : "")],
+        ["URL đích", c.target ? safeLink(c.target, null, "mono") : ""], c.targetOk === false && c.planTarget ? ["Kế hoạch trỏ", safeLink(c.planTarget, null, "mono")] : null,
+        ["Bấm thử", c.destNote], ["Thuộc tính", c.rel + (c.relRaw ? " (rel=\"" + c.relRaw + "\")" : "")]]),
+      dl("Vị trí và ngữ cảnh", [["Vị trí", c.placement], ["Khối HTML", c.placementPath ? el("span", {class: "mono"}, c.placementPath) : ""], ["Quanh link", ctx],
+        ["So kịch bản", c.contextStatus !== "—" ? c.contextStatus : ""], ["Độ tự nhiên", c.natural !== "—" ? c.natural : ""], ["Phạm vi lặp", c.scope ? c.scope + (c.scopeDetail ? " · " + c.scopeDetail : "") : ""]]),
+      dl("Chủ đề và chất lượng", [["Chủ đề", c.topicScore != null ? c.topicLabel + " · " + c.topicScore + "/100" : ""], ["Căn cứ", c.topicExplain],
+        ["Link ra ngoài", c.outbound != null ? c.outbound + " link dofollow trong thân bài" : ""], ["Điểm chất lượng", c.quality != null ? c.quality + "/100 · hạng " + c.grade : ""]])),
+    c.issues && c.issues.length ? el("ul", {class: "issues"}, c.issues.map(i => el("li", null, el("span", {class: "pill " + (SEV[i.sev] ?? "")}, i.sev), el("span", null, i.text)))) : null);
+}
+function tabPlan(res){
+  const rows = res.meta.planStats || [];
+  const cls = s => /^THIẾU/.test(s) ? "bad" : /cần bỏ bớt/.test(s) ? "violet" : /^DƯ|^CHỜ/.test(s) ? "warn" : "good";
+  const n = (v, bad) => el("td", {class: "num c"}, v ? el("b", {style: bad ? "color:var(--" + bad + ")" : null}, String(v)) : el("span", {class: "sub"}, "0"));
+  return [el("div", {class: "table-wrap"}, el("table", null, el("thead", null, el("tr", null,
+      el("th", {class: "c"}, "#"), el("th", null, "Kịch bản: mô tả trước · anchor · mô tả sau"), el("th", null, "URL đích"), el("th", {class: "c"}, "Kế hoạch"), el("th", {class: "c"}, "Hợp lệ"),
+      el("th", {class: "c"}, "Phải gỡ"), el("th", {class: "c"}, "Chưa gắn"), el("th", {class: "c"}, "Cần sửa"), el("th", {class: "c"}, "Thiếu"), el("th", {class: "c"}, "Dư"), el("th", null, "Kết luận"), el("th", null, "Yêu cầu đối tác"))),
+    el("tbody", null, rows.map(r => el("tr", null,
+      el("td", {class: "num c"}, r.stt),
+      el("td", null, r.before ? el("span", {class: "sub"}, r.before + " ") : null, el("b", null, r.keyword), r.after ? el("span", {class: "sub"}, " " + r.after) : null, r.dofollow === false ? el("div", {class: "sub"}, "nofollow") : null),
+      el("td", {class: "mono", style: "min-width:150px;max-width:220px;word-break:break-all"}, safeLink(r.target, pathOf(r.target))),
+      el("td", {class: "num c"}, String(r.qty)), el("td", {class: "num c"}, el("b", null, String(r.valid))),
+      n(r.remove, "bad"), n(r.notPlaced, "orange"), n(r.fix, "warn"), n(r.shortage, "bad"), n(r.surplus, "violet"),
+      el("td", null, el("span", {class: "pill " + cls(r.status)}, r.status)), el("td", null, r.request || el("span", {class: "sub"}, "—")))))))];
+}
+function tabMedia(res){
+  const by = {};
+  for (const c of res.checks){ const d = by[c.domain] || (by[c.domain] = {domain: c.domain, tier: c.tierLabel, n: 0, keep: 0, fix: 0, rm: 0, q: [], t: [], pl: {}, flags: new Set()});
+    d.n++; if (c.action === "GIỮ") d.keep++; if (c.action === "SỬA") d.fix++; if (c.action === "GỠ" || c.action === "GỠ & BÙ") d.rm++;
+    if (c.quality != null) d.q.push(c.quality); if (c.topicScore != null) d.t.push(c.topicScore);
+    if (c.placement) d.pl[c.placement] = (d.pl[c.placement] || 0) + 1;
+    (c.issues || []).forEach(i => { if (i.code === "REPLICATED") d.flags.add("link bị nhân bản nhiều trang"); if (i.code === "MANY_OUTBOUND" || i.code === "LINK_BLOCK") d.flags.add("có dấu hiệu bán link đại trà"); }); }
+  const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null;
+  const rows = Object.values(by).sort((a, b) => b.n - a.n || a.domain.localeCompare(b.domain));
+  return [el("div", {class: "table-wrap"}, el("table", null, el("thead", null, el("tr", null,
+      el("th", null, "Đầu báo"), el("th", null, "Phân hạng"), el("th", {class: "c"}, "Số link"), el("th", {class: "c"}, "Giữ"), el("th", {class: "c"}, "Sửa"), el("th", {class: "c"}, "Gỡ"),
+      el("th", {class: "c"}, "Điểm TB"), el("th", {class: "c"}, "Chủ đề TB"), el("th", null, "Vị trí hay gặp"), el("th", null, "Nhận xét"))),
+    el("tbody", null, rows.map(d => { const q = avg(d.q), place = Object.keys(d.pl).sort((a, b) => d.pl[b] - d.pl[a])[0] || "";
+      const remark = [q == null ? null : q >= 70 ? "Nên ưu tiên giữ" : q >= 50 ? "Chất lượng trung bình" : "Chất lượng thấp, cân nhắc không dùng lại", d.rm && d.rm === d.n ? "toàn bộ link phải gỡ" : null, ...d.flags].filter(Boolean).join("; ");
+      return el("tr", null, el("td", null, el("b", null, d.domain)), el("td", null, d.tier), el("td", {class: "num c"}, String(d.n)), el("td", {class: "num c"}, String(d.keep)),
+        el("td", {class: "num c"}, String(d.fix)), el("td", {class: "num c"}, d.rm ? el("b", {style: "color:var(--bad)"}, String(d.rm)) : "0"),
+        el("td", {class: "num c"}, q == null ? "—" : String(q)), el("td", {class: "num c"}, avg(d.t) == null ? "—" : String(avg(d.t))), el("td", null, place), el("td", null, remark || el("span", {class: "sub"}, "—"))); })))),
+    el("p", {class: "hint", style: "margin:0"}, "Phân hạng đầu báo lấy từ danh sách trong phần cấu hình khi tạo lượt kiểm tra, công cụ không tự đo độ uy tín.")];
+}
+function tabNote(res){
+  const note = res.meta.note || "";
+  return [el("div", {class: "toolbar"}, el("button", {class: "btn primary", type: "button", onclick: async () => {
+      try { await navigator.clipboard.writeText(note); toast("Đã sao chép nội dung gửi đối tác."); }
+      catch { const r = document.createRange(); r.selectNodeContents($("note")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Đã bôi đen nội dung, nhấn Ctrl+C để sao chép."); } }}, "Sao chép toàn bộ"),
+      el("span", {class: "hint"}, "Dán được vào email hoặc Zalo. Hãy đọc lại trước khi gửi.")),
+    el("div", {class: "card"}, el("pre", {class: "note-box", id: "note"}, note || "Chưa có nội dung."))];
+}
+
+/* ===================================================== tai Excel / xoa === */
+async function downloadXlsx(job, btn){
+  btn.disabled = true;
+  try {
+    const snap = await S.db.collection("jobs/" + job.id + "/files").get();
+    const parts = snap.docs.map(d => d.data()).filter(Boolean).sort((a, b) => (a.idx || 0) - (b.idx || 0));
+    const bin = atob(parts.map(p => p.b64).join("")), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const slug = stripAccents(job.name || "bao-cao").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "bao-cao";
+    await S.downloads.save({filename: "textlink-" + slug + ".xlsx", data: new Blob([bytes])});
+    toast("Đã lưu báo cáo Excel.");
+  } catch (e){ if (!e || e.code !== "declined") toast("Chưa tải được file Excel. Hãy thử lại."); }
+  btn.disabled = false;
+}
+function confirmDelete(job, btn){
+  if (btn.dataset.armed !== "1"){ btn.dataset.armed = "1"; btn.textContent = "Bấm lần nữa để xóa hẳn"; setTimeout(() => { if (btn.isConnected){ btn.dataset.armed = ""; btn.textContent = "Xóa lượt này"; } }, 4000); return; }
+  btn.disabled = true;
+  (async () => {
+    try {
+      for (const sub of ["input", "results", "files"]){ const snap = await S.db.collection("jobs/" + job.id + "/" + sub).get(); for (const d of snap.docs) await S.db.doc("jobs/" + job.id + "/" + sub + "/" + d.id).delete(); }
+      await S.db.doc("jobs/" + job.id).delete(); delete S.results[job.id];
+      toast("Đã xóa lượt kiểm tra."); S.jobs = S.jobs.filter(j => j.id !== job.id); pickDefault(true);
+    } catch { toast("Chưa xóa được, hãy thử lại."); btn.disabled = false; }
+  })();
+}
+
+/* ============================================================ khoi dong === */
+function pickDefault(force){
+  if (!force && S.view !== "loading") return;
+  const h = (location.hash || "").replace(/^#/, "");
+  const fromHash = h.startsWith("luot-") ? S.jobs.find(j => j.id === h.slice(5)) : null;
+  if (fromHash) return openJob(fromHash.id);
+  if (h === "moi" || !S.jobs.length){ S.view = "new"; S.current = null; return go(); }
+  const real = S.jobs.find(j => !j.sample) || S.jobs[0];
+  openJob(real.id);
+}
+function onJobs(snap){
+  const prev = new Map(S.jobs.map(j => [j.id, j.status]));
+  S.jobs = snap.docs.map(d => ({id: d.id, ...(d.data() || {})})).filter(j => j.status)
+    .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+  if (!snap.metadata || !snap.metadata.fromCache) S.dbState = "ready"; else if (S.dbState === "loading" && S.jobs.length) S.dbState = "ready";
+  for (const j of S.jobs) if (j.status === "done" && prev.get(j.id) && prev.get(j.id) !== "done"){ delete S.results[j.id]; if (S.current === j.id) ensureResults(j.id); toast("Lượt “" + (j.name || j.id) + "” đã chạy xong."); }
+  if (S.view === "loading") pickDefault();
+  else if (S.view === "job"){ const cur = S.jobs.find(j => j.id === S.current); if (cur && cur.status === "done" && !S.results[cur.id]) ensureResults(cur.id);
+    const changed = !cur || prev.get(cur.id) !== cur.status; if (changed) go(); else renderRail(); }
+  else renderRail();
+}
+async function boot(){
+  go();
+  const use = n => { try { return (window.claude && typeof window.claude.use === "function") ? window.claude.use(n).catch(() => null) : Promise.resolve(null); } catch { return Promise.resolve(null); } };
+  use("downloads").then(d => { S.downloads = d; if (S.view === "job") go(); });
+  use("comments").then(async c => { S.comments = c; await refreshClaude(); if (S.view === "job") go(); });
+  use("user").then(async u => { S.user = u; if (!u) return; try { S.uid = await u.id(); } catch {} try { const w = await u.can("data.write"); if (w === false){ S.canWrite = false; if (S.view === "new") go(); } } catch {} });
+  const slow = setTimeout(() => { if (S.dbState === "loading"){ S.dbState = "slow"; if (S.view === "loading"){ S.view = "new"; go(); } else renderRail(); } }, 10000);
+  const db = await use("db");
+  if (!db){ clearTimeout(slow); S.dbState = "none"; if (S.view === "loading") S.view = "new"; go(); return; }
+  S.db = db;
+  if (S.view === "new") go();
+  db.collection("jobs").limit(200).onSnapshot(snap => { if (!snap.metadata || !snap.metadata.fromCache) clearTimeout(slow); onJobs(snap); },
+    () => { clearTimeout(slow); S.dbState = "none"; if (S.view === "loading") S.view = "new"; go(); });
+}
+window.addEventListener("hashchange", () => { const h = (location.hash || "").replace(/^#/, "");
+  if (h === "moi" && S.view !== "new") openNew(); else if (h.startsWith("luot-") && h.slice(5) !== S.current && S.jobs.some(j => j.id === h.slice(5))) openJob(h.slice(5)); });
+boot();
+</script>
+</body>
+</html>
