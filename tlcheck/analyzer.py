@@ -2,6 +2,8 @@
 """Ra soat tung link bao: tai trang -> tim link -> so voi ke hoach -> ghi nhan van de."""
 from __future__ import annotations
 
+import time
+
 import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
@@ -237,6 +239,15 @@ class Analyzer:
         page = None
         if fr.status == 200 and fr.content and fr.is_html:
             page = parse_page(fr.content, fr.final_url or url, self.cfg)
+            if not page.target_links:
+                # Truoc khi ket luan "khong co link" (-> loai khoi danh sach), tai lai 1 lan:
+                # mot so bao doi khoi sidebar/quang cao giua cac lan tai hoac tra trang rut gon khi bi goi doan.
+                time.sleep(float(self.cfg.http("no_link_retry_delay", 2.0)))
+                fr2 = self.fetcher.get(url, use_cache=False)
+                if fr2.status == 200 and fr2.content and fr2.is_html:
+                    page2 = parse_page(fr2.content, fr2.final_url or url, self.cfg)
+                    if page2.target_links:
+                        return fr2, page2
         return fr, page
 
     # ----------------------------------------------------------------- HTTP
