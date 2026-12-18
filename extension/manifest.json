@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Kiểm tra textlink báo",
   "short_name": "Textlink báo",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Rà soát textlink báo đối tác đã đi so với kế hoạch SEO: giữ, xóa link, lập danh sách link báo cần xóa và textlink cần bù.",
   "action": {
     "default_title": "Mở công cụ kiểm tra textlink báo",

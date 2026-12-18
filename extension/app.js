@@ -434,7 +434,7 @@ async function startRun(job, recheckUrls){
   go();
   const prevActions = isRecheck && S.results[job.id] ? new Map(S.results[job.id].checks.map(c => [c.url, c.action])) : null;
   try {
-    const res = await TL.runJob({plan: input.plan, deployed: input.deployed, config: job.config, state, recheck: recheckUrls, signal: ctl.signal, redirectLog: REDIRECTS,
+    const res = await TL.runJob({plan: input.plan, deployed: input.deployed, config: job.config, state, recheck: recheckUrls, overrides: job.overrides || {}, signal: ctl.signal, redirectLog: REDIRECTS,
       onProgress: p => { if (isRecheck) job.recheck.progress = p; else job.progress = p; const now = performance.now(); if (now - progTimer > 250 || p.done === p.total){ progTimer = now; paintProgress(job); } },
       onCheckpoint: async st => { await DB.put("states", {id: job.id, state: st}); }});
     await DB.put("results", {id: job.id, checks: res.checks, meta: res.meta});
@@ -461,6 +461,63 @@ async function startRun(job, recheckUrls){
   S.run = null;
   await saveJob(job);
   if (S.view === "job" && S.current === job.id) go(); else { renderRail(); if (S.view === "new") updateSubmit(); }
+}
+/* ------------------------------------------------- chinh tay de xuat Giu/Xoa --- */
+/* Tinh lai ket qua tu du lieu da tai (khong mo lai bai bao) theo cac quyet dinh chinh tay trong job.overrides. */
+let applying = null;
+async function applyOverrides(job, opts){
+  opts = opts || {};
+  if (S.run){ toast("Đang chạy kiểm tra, hãy chờ xong rồi chỉnh tay."); return false; }
+  const [input, stateRec] = await Promise.all([DB.get("inputs", job.id), DB.get("states", job.id)]);
+  if (!input || !stateRec){ if (!opts.quiet) toast("Lượt này không còn dữ liệu đã tải nên không tính lại được."); return false; }
+  const view = $("view").parentElement, wrap = document.querySelector(".table-wrap.tall");
+  const pos = {top: view.scrollTop, wTop: wrap ? wrap.scrollTop : 0, wLeft: wrap ? wrap.scrollLeft : 0};
+  const run = (async () => {
+    const res = await TL.runJob({plan: input.plan, deployed: input.deployed, config: job.config, state: stateRec.state, overrides: job.overrides || {}, redirectLog: REDIRECTS});
+    await DB.put("results", {id: job.id, checks: res.checks, meta: res.meta});
+    S.results[job.id] = {checks: res.checks, meta: res.meta};
+    job.summary = res.summary; job.conclusions = res.conclusions; job.editedAt = new Date().toISOString();
+    await saveJob(job);
+  })();
+  applying = run;
+  try { await run; } catch (e){ if (!opts.quiet) toast("Chưa tính lại được: " + ((e && e.message) || e)); return false; } finally { applying = null; }
+  if (S.view === "job" && S.current === job.id){
+    go();
+    view.scrollTop = pos.top;
+    const w2 = document.querySelector(".table-wrap.tall"); if (w2){ w2.scrollTop = pos.wTop; w2.scrollLeft = pos.wLeft; }
+  }
+  return true;
+}
+async function setOverride(job, c, action, note){
+  if (!c.key) return;
+  if (applying) await applying.catch(() => {});
+  const ov = Object.assign({}, job.overrides || {});
+  const before = ov[c.key];
+  if (!action) delete ov[c.key];
+  else ov[c.key] = {action, note: note != null ? note : (before && before.note) || "", at: new Date().toISOString(), url: c.url};
+  job.overrides = ov;
+  const ok = await applyOverrides(job);
+  if (!ok){ if (before) ov[c.key] = before; else delete ov[c.key]; job.overrides = ov; await saveJob(job); return; }
+  if (note == null) toast(action ? `Đã chuyển link STT ${c.stt} sang ${action}. Danh sách gửi đối tác đã cập nhật.` : `Link STT ${c.stt} quay về đề xuất của công cụ.`);
+}
+function actionCell(c, job){
+  const pill = actPill(c.action);
+  if (!job || !c.key || c.action === "BỎ DÒNG TRÙNG" || job.status !== "done") return pill;
+  const cur = (job.overrides || {})[c.key];
+  const busy = !!S.run;
+  const sel = el("select", {class: "ovr", "aria-label": "Chỉnh tay đề xuất cho link STT " + c.stt, disabled: busy ? true : null, title: busy ? "Đang chạy kiểm tra" : null},
+    el("option", {value: "", selected: cur ? null : true}, cur ? `Theo công cụ (${c.auto})` : "Đổi đề xuất…"),
+    ["GIỮ", "XÓA LINK"].map(a => el("option", {value: a, selected: cur && cur.action === a ? true : null}, a)));
+  sel.addEventListener("change", () => { sel.disabled = true; setOverride(job, c, sel.value || null); });
+  const out = el("div", {class: "act-cell"}, el("div", {class: "act-top"}, pill, c.manual ? el("span", {class: "tag-manual"}, "chỉnh tay") : null), sel);
+  if (c.manual){
+    if (c.auto && c.auto !== c.action) out.append(el("div", {class: "sub"}, "Công cụ đề xuất: " + c.auto));
+    const note = el("input", {class: "ovr-note", type: "text", value: c.manualNote || "", maxlength: "300",
+      placeholder: c.action === "XÓA LINK" ? "Lý do gửi đối tác (không bắt buộc)" : "Ghi chú (không bắt buộc)", "aria-label": "Lý do chỉnh tay cho link STT " + c.stt});
+    note.addEventListener("change", () => setOverride(job, c, cur ? cur.action : c.action, note.value.trim()).then(() => toast("Đã lưu lý do.")));
+    out.append(note);
+  }
+  return out;
 }
 const PHASE = {fetch: "Bước 1/2 · Mở từng bài báo, tìm link về site", enrich: "Bước 2/2 · Mở thử link đích, dò phạm vi lặp, kiểm tra chặn index"};
 function progressBlock(p, startedAt){
@@ -506,6 +563,7 @@ function viewJob(){
   if (job.status === "error") return [head, el("div", {class: "banner bad"}, el("div", {class: "grow"}, el("strong", null, "Lượt kiểm tra bị lỗi"), job.error || "Không rõ nguyên nhân."),
     el("button", {class: "btn", type: "button", onclick: () => startRun(job)}, "Chạy lại"))];
   if (!res) return [head, el("div", {class: "card empty"}, "Đang tải kết quả…")];
+  if (job.status === "done" && res.checks.length && !("key" in res.checks[0]) && !S.run && !applying && !job._upgraded){ job._upgraded = 1; applyOverrides(job, {quiet: true}); }
   prepareExport(job);
   return [head, recheckBanner(job, res), ...summaryBlock(job, res), tabsBlock(job, res)].filter(Boolean);
 }
@@ -604,7 +662,7 @@ const LINK_COLS = [
   ["url", "Link báo", "w-url sticky s2", c => el("div", {class: "art"}, el("b", null, c.domain || hostOf(c.url)), safeLink(c.url, pathOf(c.url)))],
   ["http", "Mã HTTP", "c nowrap", c => pillOrDash(c.http)],
   ["newUrl", "Link báo mới", "w-mid", c => c.newUrl ? safeLink(c.newUrl, hostOf(c.newUrl) + pathOf(c.newUrl), "mono") : el("span", {class: "sub"}, "—")],
-  ["action", "Đề xuất", "nowrap", c => actPill(c.action)],
+  ["action", "Đề xuất", "w-act", (c, job) => actionCell(c, job)],
   ["todo", "Việc cần làm", "w-long pre", c => textOrDash(c.todo)],
   ["hasLink", "Có link về site?", "c nowrap", c => pillOrDash(c.hasLink)],
   ["placement", "Vị trí đặt link", "w-sm", c => textOrDash(c.placement)],
@@ -618,12 +676,14 @@ const LINK_COLS = [
   ["topic", "Nhận định chủ đề", "nowrap", c => pillOrDash(c.topic)],
   ["issues", "Vấn đề phát hiện", "w-long pre", c => textOrDash(c.issues)],
 ];
-const linkRowValues = c => LINK_COLS.filter(x => x[0] !== "pick").map(([k]) => k === "planOk" && c.planOk && c.planStt ? c.planOk + " (dòng KH " + c.planStt + ")" : c[k]);
+const actionText = c => !c.manual ? c.action : c.action + " (chỉnh tay" + (c.auto && c.auto !== c.action ? ", công cụ đề xuất " + c.auto : "") + (c.manualNote ? ": " + c.manualNote : "") + ")";
+const linkRowValues = c => LINK_COLS.filter(x => x[0] !== "pick").map(([k]) => k === "planOk" && c.planOk && c.planStt ? c.planOk + " (dòng KH " + c.planStt + ")" : k === "action" ? actionText(c) : c[k]);
 function tabLinks(job, res, redraw){
   const counts = {}; res.checks.forEach(c => counts[c.action] = (counts[c.action] || 0) + 1);
   const q = looseKey(S.q), sel = selOf(job, res);
   const canAsk = !S.run;
-  const list = res.checks.filter(c => (S.filter === "ALL" || c.action === S.filter) &&
+  const nManual = res.checks.filter(c => c.manual).length;
+  const list = res.checks.filter(c => (S.filter === "ALL" || (S.filter === "MANUAL" ? c.manual : c.action === S.filter)) &&
     (!q || looseKey([c.url, c.newUrl, c.anchorFull, c.anchor, c.target, c.todo, c.issues].join(" ")).includes(q)));
   const chip = (k, label, n) => el("button", {class: "chip", type: "button", "aria-pressed": S.filter === k ? "true" : "false", onclick: () => { S.filter = k; redraw(); }}, label, el("b", {class: "num"}, String(n)));
   const search = el("input", {class: "search", type: "search", id: "q", placeholder: "Tìm theo link, anchor, URL đích…", value: S.q, "aria-label": "Tìm trong danh sách link"});
@@ -634,20 +694,21 @@ function tabLinks(job, res, redraw){
   const box = c => { const b = el("input", {type: "checkbox", "aria-label": "Chọn để kiểm tra lại " + c.url, checked: sel.has(c.url) ? true : null, disabled: canAsk ? null : true});
     b.addEventListener("change", () => { b.checked ? sel.add(c.url) : sel.delete(c.url); syncBtn(); }); return b; };
   const tbody = el("tbody", null, list.map(c => el("tr", {class: "row s-" + ((ACT[c.action] || {}).cls || "mute")},
-    LINK_COLS.map(([k, , cls, f]) => el("td", {class: cls}, k === "pick" ? box(c) : f(c))))));
+    LINK_COLS.map(([k, , cls, f]) => el("td", {class: cls}, k === "pick" ? box(c) : f(c, job))))));
   if (!list.length) tbody.append(el("tr", null, el("td", {colspan: LINK_COLS.length, class: "empty"}, "Không có link nào khớp bộ lọc.")));
   const allBox = el("input", {type: "checkbox", "aria-label": "Chọn tất cả link đang hiển thị", disabled: canAsk ? null : true,
     checked: list.length && list.every(c => sel.has(c.url)) ? true : null});
   allBox.addEventListener("change", () => { list.forEach(c => allBox.checked ? sel.add(c.url) : sel.delete(c.url)); redraw(); });
   return [
-    el("div", {class: "toolbar"}, chip("ALL", "Tất cả", res.checks.length), ACT_ORDER.filter(k => counts[k]).map(k => chip(k, k, counts[k])), search),
+    el("div", {class: "toolbar"}, chip("ALL", "Tất cả", res.checks.length), ACT_ORDER.filter(k => counts[k]).map(k => chip(k, k, counts[k])),
+      nManual ? chip("MANUAL", "Chỉnh tay", nManual) : null, search),
     el("div", {class: "toolbar"}, askBtn,
       counts["KIỂM TRA LẠI"] ? el("button", {class: "btn ghost", type: "button", disabled: canAsk ? null : true, onclick: () => {
         res.checks.filter(c => c.action === "KIỂM TRA LẠI").forEach(c => sel.add(c.url)); redraw(); }}, "Chọn các bài KIỂM TRA LẠI") : null,
       sel.size ? el("button", {class: "btn ghost", type: "button", onclick: () => { sel.clear(); redraw(); }}, "Bỏ chọn") : null,
       el("button", {class: "btn", type: "button", style: "margin-left:auto", onclick: () => copyRows([LINK_COLS.filter(x => x[0] !== "pick").map(x => x[1]), ...list.map(linkRowValues)], "link")},
         "Sao chép bảng (" + list.length + " dòng)"),
-      el("span", {class: "hint"}, "Tick link báo cần kiểm tra lại (vd. bài lỗi 5xx): công cụ chỉ tải lại các bài này rồi cập nhật danh sách gửi đối tác.")),
+      el("span", {class: "hint"}, "Tick link báo cần kiểm tra lại (vd. bài lỗi 5xx): công cụ chỉ tải lại các bài này rồi cập nhật danh sách gửi đối tác. Thấy công cụ đánh giá chưa đúng thì đổi ở cột Đề xuất: GIỮ hoặc XÓA LINK; danh sách cần xóa và số link cần bù tính lại ngay.")),
     el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null, LINK_COLS.map(([k, label, cls]) =>
       el("th", {class: cls.replace(/\b(pre|num)\b/g, "")}, k === "pick" ? allBox : label)))), tbody)),
     el("p", {class: "hint", style: "margin:0"}, `Hiển thị ${list.length}/${res.checks.length} link, đủ 16 cột như file Excel. Kéo ngang bảng để xem các cột bên phải; cột chọn, STT và Link báo luôn giữ cố định.`),
@@ -771,7 +832,7 @@ function buildExport(job){
     new Blob([JSON.stringify({type: "textlink-job", version: 1, exportedAt: new Date().toISOString(), app: VERSION, job, input, results, state: st ? st.state : null})], {type: "application/json"}));
 }
 function prepareExport(job){
-  const key = job.id + "|" + (job.finishedAt || "");
+  const key = job.id + "|" + (job.finishedAt || "") + "|" + (job.editedAt || "");
   if (EXPORTS[job.id] && EXPORTS[job.id].key === key) return;
   const ex = EXPORTS[job.id] = {key, blob: null};
   ex.ready = buildExport(job).then(b => (ex.blob = b)).catch(() => null);

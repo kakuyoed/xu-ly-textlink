@@ -771,9 +771,23 @@ function scoreQuality(c) {
 }
 const reasons = (c, ...sv) => c.issues.filter(i => sv.includes(i.severity)).map(i => i.text).join("; ");
 
-function reconcile(checks, plan, cfg) {
+const checkKey = c => urlKey(c.row.article_url) + "|" + looseKey(c.row.anchor_hint);
+/* overrides: {checkKey: {action: "GIỮ"|"XÓA LINK", note}} do nguoi dung chinh tay. Link chinh tay giu nguyen quyet dinh,
+ * so link dat / can bu / can xoa vi du duoc tinh lai theo quyet dinh do. */
+function reconcile(checks, plan, cfg, overrides) {
   const tol = cfg.rules.overTolerance;
-  for (const c of checks) { c.quality = scoreQuality(c); c.action = c.action_detail = c.action_reason = ""; }
+  const ov = overrides && Object.keys(overrides).length ? overrides : null;
+  if (ov) {
+    reconcile(checks, plan, cfg, null);
+    for (const c of checks) { c.auto_action = c.action; c.auto_reason = c.action_reason || ""; }
+  }
+  for (const c of checks) {
+    c.quality = scoreQuality(c); c.action = c.action_detail = c.action_reason = "";
+    const o = ov && !c.duplicate_of ? ov[checkKey(c)] : null, a = o && (typeof o === "string" ? o : o.action);
+    c.forced = a === ACT_KEEP || a === ACT_REMOVE ? a : null;
+    c.forced_note = c.forced && o && typeof o === "object" ? cleanSpace(o.note || "") : "";
+  }
+  const fKeep = c => c.forced === ACT_KEEP, fRemove = c => c.forced === ACT_REMOVE;
   const byPlan = new Map();
   for (const c of checks) if (c.plan) { if (!byPlan.has(c.plan)) byPlan.set(c.plan, []); byPlan.get(c.plan).push(c); }
   const stats = [];
@@ -782,14 +796,16 @@ function reconcile(checks, plan, cfg) {
     const group = st.checks.filter(c => !c.duplicate_of);
     st.reported = st.checks.length;
     st.actual = group.filter(c => c.link).length;
-    const valid = group.filter(delivered), removes = group.filter(mustRemove);
+    const valid = group.filter(c => fKeep(c) || (!fRemove(c) && delivered(c)));
+    const removes = group.filter(c => !fKeep(c) && !isGone(c) && (fRemove(c) || mustRemove(c)));
     st.valid = valid.length;
-    st.dropped = group.filter(isGone).length;
-    st.unverified = group.filter(isManual).length;
+    st.dropped = group.filter(c => isGone(c) && !fKeep(c)).length;
+    st.unverified = group.filter(c => isManual(c) && !c.forced).length;
     st.surplus = Math.max(0, st.valid - p.qty);
-    st.trim = st.surplus > tol ? st.surplus : 0;
+    const trimmable = valid.filter(c => !fKeep(c));
+    st.trim = st.surplus > tol ? Math.min(st.surplus, trimmable.length) : 0;
     for (const c of removes) { c.action = ACT_REMOVE; c.action_detail = "Gỡ link khỏi bài"; c.action_reason = reasons(c, SEV_REMOVE); }
-    const trimSet = new Set([...valid].map((c, i) => [c, i]).sort((a, b) => a[0].quality - b[0].quality || a[1] - b[1]).slice(0, st.trim).map(x => x[0]));
+    const trimSet = new Set(trimmable.map((c, i) => [c, i]).sort((a, b) => a[0].quality - b[0].quality || a[1] - b[1]).slice(0, st.trim).map(x => x[0]));
     for (const c of valid) {
       if (trimSet.has(c)) {
         c.action = ACT_REMOVE; c.action_detail = "Gỡ link khỏi bài (dư so với kế hoạch)";
@@ -813,6 +829,13 @@ function reconcile(checks, plan, cfg) {
   }
   for (const c of checks) {
     if (c.duplicate_of) { c.action = ACT_DUP; c.action_detail = `Trùng với STT ${c.duplicate_of}, chỉ tính 1 lần`; }
+    else if (c.forced) {
+      c.action = c.forced;
+      c.action_detail = c.forced === ACT_REMOVE && !isGone(c) ? "Gỡ link khỏi bài" : "";
+      const auto = c.auto_action === c.forced ? "" : ` – công cụ đề xuất ${c.auto_action}${c.auto_reason ? ": " + c.auto_reason : ""}`;
+      c.action_reason = "Chỉnh tay" + (c.forced_note ? ": " + c.forced_note : "") + auto;
+      c.partner_reason = c.forced === ACT_REMOVE ? (c.forced_note || c.auto_reason || "Bên đặt link yêu cầu gỡ sau khi rà soát") : "";
+    }
     else if (isGone(c)) { c.action = ACT_REMOVE; c.action_detail = ""; c.action_reason = reasons(c, SEV_GONE); }
     else if (isManual(c)) { c.action = ACT_MANUAL; c.action_detail = "Tick chọn bài này rồi bấm “Kiểm tra lại” (hoặc mở trình duyệt kiểm tra): " + reasons(c, SEV_MANUAL); }
     else if (!c.plan && c.link) { c.action = ACT_REMOVE; c.action_detail = "Gỡ link khỏi bài"; c.action_reason = reasons(c, SEV_REMOVE) || "Link không thuộc kế hoạch"; }
@@ -822,7 +845,7 @@ function reconcile(checks, plan, cfg) {
     planTotal: sum(plan, p => p.qty), planRows: plan.length, reported: checks.length, uniqueArticles: new Set(checks.map(c => c.row.article_url)).size,
     valid: sum(stats, s => s.valid), fulfilled: sum(stats, s => Math.min(s.kept, s.plan.qty)),
     keep: checks.filter(c => c.action === ACT_KEEP).length, remove: checks.filter(c => c.action === ACT_REMOVE).length, trim: sum(stats, s => s.trim),
-    drop: checks.filter(c => isGone(c) && !c.duplicate_of).length, manual: checks.filter(c => c.action === ACT_MANUAL).length,
+    drop: checks.filter(c => isGone(c) && !c.duplicate_of && !fKeep(c)).length, overridden: checks.filter(c => c.forced).length, manual: checks.filter(c => c.action === ACT_MANUAL).length,
     offPlan: checks.filter(c => !c.plan && c.link && !c.duplicate_of).length, duplicates: checks.filter(c => c.duplicate_of).length,
     shortage: sum(stats, s => s.shortage), topupRows: stats.filter(s => s.shortage).length, surplus: sum(stats, s => s.surplus), tolerance: tol,
   };
@@ -863,6 +886,7 @@ function linkFields(c) {
     planOk: stop ? "" : planOkText(c), planStt: c.plan && !stop ? c.plan.stt : "", dest: stop ? "" : c.dest_text, rel: stop ? "" : relText(c),
     topic: stop ? "" : c.topic_verdict, issues: stop ? "" : shown.map(i => "- " + i.text).join("\n"), domain: c.domain,
     reason: c.action_reason, quality: c.quality,
+    key: c.duplicate_of ? "" : checkKey(c), manual: c.forced ? 1 : 0, auto: c.forced ? c.auto_action : c.action, manualNote: c.forced_note || "",
   };
 }
 const planFields = st => ({stt: st.plan.stt, before: st.plan.desc_before, keyword: st.plan.keyword, after: st.plan.desc_after, target: st.plan.target_url,
@@ -872,10 +896,10 @@ function removalFields(checks) {
   for (const c of checks) {
     if (c.action !== ACT_REMOVE) continue;
     if (isGone(c) || !c.link) {
-      out.push({kind: ACT_REMOVE, article: c.row.article_url, anchor: c.row.anchor_hint, target: c.row.target_url_hint || (c.plan ? c.plan.target_url : ""), reason: c.action_reason, stt: c.row.stt});
+      out.push({kind: ACT_REMOVE, article: c.row.article_url, anchor: c.row.anchor_hint, target: c.row.target_url_hint || (c.plan ? c.plan.target_url : ""), reason: c.forced ? c.partner_reason : c.action_reason, stt: c.row.stt});
       continue;
     }
-    let reason = c.action_reason;
+    let reason = c.forced ? c.partner_reason : c.action_reason;
     if (c.fr && frRedirectedElsewhere(c.fr) && c.fr.status === 200) reason += ` (bài đã chuyển sang ${c.fr.final_url})`;
     out.push({kind: ACT_REMOVE, article: c.row.article_url, anchor: c.link.anchor, target: c.link.target_url, reason, stt: c.row.stt});
   }
@@ -905,6 +929,7 @@ function conclusions(sm) {
     out.push(`Xóa ${sm.remove} link (${d.join(", ")}).`);
   }
   if (sm.shortage) out.push(`Cần bù ${sm.shortage} link mới cho ${sm.topupRows} anchor (cùng định dạng file kế hoạch).`);
+  if (sm.overridden) out.push(`${sm.overridden} link đã được chỉnh tay Giữ/Xóa (con số trên đã tính theo quyết định chỉnh tay).`);
   if (sm.manual) out.push(`${sm.manual} bài chưa kiểm tra được (lỗi 5xx hoặc không kết nối): nên kiểm tra lại trước khi gửi đối tác.`);
   return out;
 }
@@ -1098,7 +1123,7 @@ async function runJob(opts) {
   await checkpoint(state);
 
   for (const c of checks) A.judge(c);
-  const {stats, sm} = reconcile(checks, plan, cfg);
+  const {stats, sm} = reconcile(checks, plan, cfg, opts.overrides);
   return {
     targetDomain: cfg.targetDomain,
     checks: checks.map(linkFields),

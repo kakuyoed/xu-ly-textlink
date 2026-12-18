@@ -215,3 +215,12 @@ details.adv summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--in
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
 @media (max-width:900px){.adv-grid{grid-template-columns:1fr}}
+/* chinh tay de xuat Giu/Xoa */
+.w-act{min-width:170px;max-width:210px}
+.act-cell{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.act-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tag-manual{font-size:11px;font-weight:600;color:var(--violet);background:var(--violet-bg);border-radius:4px;padding:1px 6px}
+.ovr{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 6px;font-size:12.5px;max-width:100%;cursor:pointer}
+.ovr:disabled{opacity:.55;cursor:not-allowed}
+.ovr-note{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 7px;font-size:12.5px}
+.ovr:focus-visible,.ovr-note:focus-visible{outline:2px solid var(--accent);outline-offset:1px}

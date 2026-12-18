@@ -4,7 +4,7 @@ Tiện ích chạy hoàn toàn trên máy người dùng: mở từng bài báo,
 
 ## Cài đặt (Chrome hoặc Cốc Cốc / Edge trên máy tính)
 
-1. Tải file `kiem-tra-textlink-bao-v1.0.0.zip` và giải nén vào một thư mục cố định (ví dụ `Documents\kiem-tra-textlink-bao`). Đừng xóa thư mục này sau khi cài.
+1. Tải file `kiem-tra-textlink-bao-v1.1.0.zip` và giải nén vào một thư mục cố định (ví dụ `Documents\kiem-tra-textlink-bao`). Đừng xóa thư mục này sau khi cài.
 2. Mở Chrome, gõ `chrome://extensions` vào thanh địa chỉ.
 3. Bật **Chế độ dành cho nhà phát triển** (Developer mode) ở góc trên bên phải.
 4. Bấm **Tải tiện ích đã giải nén** (Load unpacked), chọn thư mục vừa giải nén (thư mục chứa file `manifest.json`).
@@ -20,9 +20,10 @@ Chrome có thể hiện thông báo "Tắt tiện ích ở chế độ nhà phá
 4. Bấm **Bắt đầu kiểm tra**. Giữ tab mở trong lúc chạy (có thể chuyển sang tab khác). Có nút Tạm dừng / Tiếp tục.
 5. Kết quả gồm 4 bảng: Check textlink chi tiết, Đối chiếu kế hoạch, Link báo cần xóa, Textlink cần bù. Bảng nào cũng có nút sao chép để dán vào Google Sheets.
 6. Bài lỗi 5xx / không kết nối được nằm ở mục KIỂM TRA LẠI và được tick sẵn: bấm **Kiểm tra lại** để chạy lại riêng các bài đó.
-7. **Tải báo cáo Excel** (đủ các sheet) hoặc **Tải file Excel gửi đối tác** (2 danh sách: link cần xóa, textlink cần bù).
+7. **Chỉnh tay trước khi gửi đối tác**: ở cột **Đề xuất** của bảng "Check textlink chi tiết", mỗi link có ô chọn *Đổi đề xuất…* → GIỮ hoặc XÓA LINK. Link chỉnh tay được gắn nhãn "chỉnh tay", ghi kèm đề xuất gốc của công cụ, và có ô ghi lý do (lý do này hiện ở cột Lý do trong danh sách "Link báo cần xóa" gửi đối tác). Danh sách cần xóa, số link cần bù và bảng đối chiếu kế hoạch tính lại ngay, không phải tải lại bài báo. Chọn *Theo công cụ* để bỏ chỉnh tay. Bộ lọc "Chỉnh tay" liệt kê các link đã sửa; khi kiểm tra lại, quyết định chỉnh tay vẫn được giữ.
+8. **Tải báo cáo Excel** (đủ các sheet) hoặc **Tải file Excel gửi đối tác** (2 danh sách: link cần xóa, textlink cần bù).
 
-Công cụ luôn mở thử từng link đích trong kế hoạch: link đích chết hoặc chuyển hướng được ghi rõ trong báo cáo.
+Công cụ luôn mở thử từng link đích trong kế hoạch. Link trỏ tới URL đích đang lỗi hoặc chuyển hướng (301/302) được đề xuất **XÓA LINK**, và phần bù sẽ dùng URL mới mà link đích đang chuyển tới.
 
 ## Cấu hình
 
