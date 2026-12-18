@@ -146,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
     print("─" * 62)
     print(f"  Kế hoạch {sm.plan_total} link | đối tác báo {sm.reported} | HỢP LỆ {sm.valid} "
           f"({sm.valid - sm.plan_total:+d})")
-    print(f"  Giữ {sm.keep} | Gỡ {sm.remove} (dư {sm.trim}) | Loại {sm.drop} | Kiểm tra tay {sm.manual}")
+    print(f"  Giữ {sm.keep} | Gỡ {sm.remove} (dư {sm.trim}) | Loại {sm.drop} | Kiểm tra lại {sm.manual}")
     print(f"  Cần bù {sm.shortage_total} link cho {sm.topup_rows} anchor")
     print("─" * 62)
     print(f"  Báo cáo Excel     : {xlsx}")

@@ -61,7 +61,7 @@ Tùy chọn hay dùng:
 | Mã | Xử lý |
 |---|---|
 | 4xx (kể cả soft 404, redirect lòng vòng) | Dừng, đề xuất **LOẠI KHỎI DANH SÁCH**, các cột sau để trống |
-| 5xx / không kết nối được | Dừng, đề xuất **KIỂM TRA TAY**, các cột sau để trống |
+| 5xx / không kết nối được | Dừng, đề xuất **KIỂM TRA LẠI**, các cột sau để trống |
 | 301 sang bài khác | Ghi link báo mới vào cột "Link báo mới", rồi kiểm tra chi tiết như 200 |
 | 200 | Kiểm tra chi tiết |
 
@@ -79,7 +79,7 @@ link đạt thì **giữ**, link chưa đạt thì **gỡ**, anchor còn thiếu
 | GIỮ | Link đạt |
 | GỠ | Sai anchor, sai ngữ cảnh, URL đích sai, đi qua trang trung gian, link đích không trả 200, không liên quan chủ đề, link ẩn, nofollow, noindex, ngoài kế hoạch; hoặc anchor dư **hơn 3** link (gỡ link chất lượng thấp nhất) |
 | LOẠI KHỎI DANH SÁCH | Bài lỗi 4xx hoặc không có link về domain kiểm tra: không tính vào số link đã đi |
-| KIỂM TRA TAY | Bài lỗi 5xx hoặc không kết nối được: tick chọn và bấm "Kiểm tra lại" trên trang |
+| KIỂM TRA LẠI | Bài lỗi 5xx hoặc không kết nối được: tick chọn và bấm "Kiểm tra lại" trên trang |
 | BỎ DÒNG TRÙNG | Đối tác báo cùng một bài hai lần |
 
 Số cần bù của mỗi anchor = Kế hoạch − số link giữ − số bài đang chờ kiểm tra lại. Dư từ 1 đến 3 link được chấp nhận
@@ -90,7 +90,7 @@ Số cần bù của mỗi anchor = Kế hoạch − số link giữ − số b�
 1. **Báo yêu cầu gỡ**: STT, Yêu cầu (GỠ / LOẠI KHỎI DANH SÁCH), Link báo, Anchor, URL đích, Lý do.
 2. **Textlink cần bù**: cùng định dạng file kế hoạch (STT, Mô tả trước, Từ khóa, Mô tả sau, Dofollow, URL đích, Số link) và cột Ghi chú. Nếu URL đích kế hoạch đang chuyển hướng, dòng bù dùng URL mới; nếu URL đó lỗi, Ghi chú nhắc chọn URL khác.
 
-**Kiểm tra lại**: trên trang, tick các link báo cần kiểm tra lại (các bài KIỂM TRA TAY được tick sẵn) rồi bấm "Kiểm tra lại".
+**Kiểm tra lại**: trên trang, tick các link báo cần kiểm tra lại (các bài KIỂM TRA LẠI được tick sẵn) rồi bấm "Kiểm tra lại".
 Claude chỉ tải lại các bài đó, các bài khác giữ kết quả cũ, rồi cập nhật hai danh sách.
 
 **Báo cáo Excel đầy đủ**: Tổng quan, Chi tiết từng link (16 cột), Theo kế hoạch (Kế hoạch, Thực tế, Hợp lệ, Gỡ, Thiếu, Dư, Kết luận) và hai sheet gửi đối tác.
@@ -108,7 +108,7 @@ Claude chỉ tải lại các bài đó, các bài khác giữ kết quả cũ, 
 - **Index**: không có API hay file nhập tay thì công cụ chỉ biết trang *bị chặn* index, không khẳng định được *đã index*. Báo cáo để sẵn link `site:` ở cột "Bấm để kiểm tra index".
 - **Phạm vi lặp** là ước lượng từ vài trang mẫu, không đếm chính xác số trang.
 - **Chủ đề** chấm theo từ khóa. Bài có điểm sát ngưỡng nên xem lại bằng mắt.
-- Một số báo chặn truy cập tự động. Các bài đó được đánh dấu KIỂM TRA TAY chứ không bị kết luận là link chết.
+- Một số báo chặn truy cập tự động. Các bài đó được đánh dấu KIỂM TRA LẠI chứ không bị kết luận là link chết.
 
 ## 8. Kiểm thử
 

@@ -403,10 +403,10 @@ const S = {db: null, user: null, comments: null, downloads: null, uid: null, can
 
 const ACT = {
   "GIỮ": {cls: "good", seg: "seg-good"}, "GỠ": {cls: "bad", seg: "seg-bad"},
-  "LOẠI KHỎI DANH SÁCH": {cls: "orange", seg: "seg-orange"}, "KIỂM TRA TAY": {cls: "info", seg: "seg-info"},
+  "LOẠI KHỎI DANH SÁCH": {cls: "orange", seg: "seg-orange"}, "KIỂM TRA LẠI": {cls: "info", seg: "seg-info"},
   "BỎ DÒNG TRÙNG": {cls: "", seg: "seg-mute"}, "BÙ": {cls: "violet", seg: "seg-violet"},
 };
-const ACT_ORDER = ["GỠ", "LOẠI KHỎI DANH SÁCH", "KIỂM TRA TAY", "BỎ DÒNG TRÙNG", "GIỮ"];
+const ACT_ORDER = ["GỠ", "LOẠI KHỎI DANH SÁCH", "KIỂM TRA LẠI", "BỎ DÒNG TRÙNG", "GIỮ"];
 const STATUS = {
   queued: {text: "Chờ chạy", cls: "info"}, running: {text: "Đang chạy", cls: "warn"},
   done: {text: "Xong", cls: "good"}, error: {text: "Lỗi", cls: "bad"},
@@ -620,7 +620,9 @@ async function ensureResults(id){
     let meta = null; const chunks = [];
     for (const d of snap.docs){ const x = d.data(); if (!x) continue; if (d.id === "meta") meta = x; else if (Array.isArray(x.checks)) chunks.push(x); }
     chunks.sort((a, b) => (a.idx || 0) - (b.idx || 0));
-    S.results[id] = {checks: chunks.flatMap(c => c.checks), meta: meta || {planStats: []}};
+    const checks = chunks.flatMap(c => c.checks);
+    checks.forEach(c => { if (c.action === "KIỂM TRA TAY") c.action = "KIỂM TRA LẠI"; });   // ket qua cu
+    S.results[id] = {checks, meta: meta || {planStats: []}};
   } catch { S.results[id] = {error: true}; }
   S.loadingResults[id] = false;
   if (S.view === "job" && S.current === id) go();
@@ -663,40 +665,25 @@ function waitingCard(job, st){
     el("p", {class: "hint mono", style: "margin-bottom:0"}, "Mã lượt: " + job.id));
 }
 function summaryBlock(job, res){
-  const s = job.summary || {};
-  const kpi = (cls, v, label, small) => el("div", {class: "kpi " + cls}, el("b", {class: "num"}, String(v ?? 0)), el("span", null, label), small ? el("small", null, small) : null);
   const counts = {}; res.checks.forEach(c => counts[c.action] = (counts[c.action] || 0) + 1);
   const total = res.checks.length || 1;
   const groups = ACT_ORDER.map(k => ({name: k, seg: (ACT[k] || {}).seg || "seg-mute", n: counts[k] || 0})).filter(g => g.n);
   return [
-    el("div", {class: "kpis"},
-      kpi("accent", s.planTotal, "Link theo kế hoạch", (s.planRows || 0) + " dòng anchor"),
-      kpi("", s.reported, "Đối tác báo đã đi", (s.uniqueArticles || 0) + " bài báo"),
-      kpi((s.fulfilled || 0) < (s.planTotal || 0) ? "warn" : "good", (s.fulfilled || 0) + "/" + (s.planTotal || 0), "Đạt theo kế hoạch", s.surplus ? "dư " + s.surplus + " link" : null),
-      kpi("good", s.keep, "Giữ"),
-      kpi(s.remove ? "bad" : "good", s.remove, "Gỡ", s.trim ? s.trim + " link gỡ vì dư" : null),
-      kpi(s.drop ? "orange" : "good", s.drop, "Loại khỏi danh sách", "bài lỗi / không có link"),
-      kpi(s.shortage ? "violet" : "good", s.shortage, "Cần bù", s.topupRows ? s.topupRows + " anchor" : null),
-      kpi(s.manual ? "info" : "good", s.manual, "Chờ kiểm tra lại", "lỗi 5xx / không kết nối")),
-    el("div", {class: "split"},
-      el("div", {class: "card card-pad"}, el("h3", null, "Kết luận"),
-        el("ul", {class: "bullets"}, (job.conclusions || []).map(t => el("li", null, t)))),
-      el("div", {class: "card card-pad"}, el("h3", null, "Đề xuất cho " + res.checks.length + " link"),
-        el("div", {class: "bar", role: "img", "aria-label": groups.map(g => g.name + " " + g.n).join(", ")}, groups.map(g => el("i", {class: g.seg, style: "width:" + (g.n / total * 100) + "%"}))),
-        el("div", {class: "legend"}, groups.map(g => el("span", null, el("i", {class: g.seg}), g.name + " ", el("b", {class: "num"}, String(g.n))))),
-        el("p", {class: "hint", style: "margin:12px 0 0"}, "Đối tác không sửa được gói textlink đã đặt, nên link chưa đạt thì gỡ, anchor còn thiếu thì bù bằng gói mới."))),
+    el("div", {class: "card card-pad"}, el("h3", null, "Thống kê link báo · " + res.checks.length + " link"),
+      el("div", {class: "bar", role: "img", "aria-label": groups.map(g => g.name + " " + g.n).join(", ")}, groups.map(g => el("i", {class: g.seg, style: "width:" + (g.n / total * 100) + "%"}))),
+      el("div", {class: "legend"}, groups.map(g => el("span", null, el("i", {class: g.seg}), g.name + " ", el("b", {class: "num"}, String(g.n)))))),
   ];
 }
 /* ---------------------------------------------------------- kiem tra lai link --- */
 function selOf(job, res){
   if (!S.sel[job.id]){
     const pending = job.recheck && (job.recheck.status === "queued" || job.recheck.status === "running");
-    S.sel[job.id] = new Set(pending ? [] : res.checks.filter(c => c.action === "KIỂM TRA TAY").map(c => c.url));
+    S.sel[job.id] = new Set(pending ? [] : res.checks.filter(c => c.action === "KIỂM TRA LẠI").map(c => c.url));
   }
   return S.sel[job.id];
 }
 function recheckBanner(job, res){
-  const rc = job.recheck || null, manual = res.checks.filter(c => c.action === "KIỂM TRA TAY").length;
+  const rc = job.recheck || null, manual = res.checks.filter(c => c.action === "KIỂM TRA LẠI").length;
   if (rc && (rc.status === "queued" || rc.status === "running")){
     const btn = rc.status === "queued" && S.claude === "available" ? el("button", {class: "btn", type: "button", onclick: async e => {
       const b = e.currentTarget; b.disabled = true; const ok = await callRecheck(job, rc.urls || [], b);
@@ -717,7 +704,7 @@ function recheckBanner(job, res){
   if (!parts.length) return null;
   return el("div", {class: "banner " + (manual ? "warn" : "info")}, el("div", {class: "grow"}, ...parts),
     manual && S.db && S.canWrite !== false ? el("button", {class: "btn primary", type: "button", onclick: e => {
-      const set = selOf(job, res); res.checks.filter(c => c.action === "KIỂM TRA TAY").forEach(c => set.add(c.url));
+      const set = selOf(job, res); res.checks.filter(c => c.action === "KIỂM TRA LẠI").forEach(c => set.add(c.url));
       submitRecheck(job, [...set], e.currentTarget); }}, "Kiểm tra lại") : null);
 }
 async function callRecheck(job, urls, anchorEl){
@@ -815,8 +802,8 @@ function tabLinks(job, res, redraw){
   return [
     el("div", {class: "toolbar"}, chip("ALL", "Tất cả", res.checks.length), ACT_ORDER.filter(k => counts[k]).map(k => chip(k, k, counts[k])), search),
     el("div", {class: "toolbar"}, askBtn,
-      counts["KIỂM TRA TAY"] ? el("button", {class: "btn ghost", type: "button", disabled: canAsk ? null : true, onclick: () => {
-        res.checks.filter(c => c.action === "KIỂM TRA TAY").forEach(c => sel.add(c.url)); redraw(); }}, "Chọn các bài KIỂM TRA TAY") : null,
+      counts["KIỂM TRA LẠI"] ? el("button", {class: "btn ghost", type: "button", disabled: canAsk ? null : true, onclick: () => {
+        res.checks.filter(c => c.action === "KIỂM TRA LẠI").forEach(c => sel.add(c.url)); redraw(); }}, "Chọn các bài KIỂM TRA LẠI") : null,
       sel.size ? el("button", {class: "btn ghost", type: "button", onclick: () => { sel.clear(); redraw(); }}, "Bỏ chọn") : null,
       el("span", {class: "hint"}, job.sample ? "Lượt mẫu không chạy lại được." : "Tick link báo cần kiểm tra lại (vd. bài lỗi 5xx), Claude sẽ chỉ tải lại các bài này rồi cập nhật hai danh sách gửi đối tác.")),
     el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null, LINK_COLS.map(([k, label, cls]) =>
@@ -847,7 +834,7 @@ const topRow = t => [t.n, t.before, t.keyword, t.after, t.dofollow, t.target, t.
 const urlCell = u => /^https?:/i.test(u || "") ? safeLink(u, hostOf(u) + pathOf(u), "mono") : textOrDash(u);
 function partnerTools(job, res, which){
   const rows = which === "remove" ? [REM_HEAD, ...(res.meta.removals || []).map(remRow)] : [topHead(res.meta.topups || []), ...(res.meta.topups || []).map(topRow)];
-  const manual = res.checks.filter(c => c.action === "KIỂM TRA TAY").length;
+  const manual = res.checks.filter(c => c.action === "KIỂM TRA LẠI").length;
   return [
     manual ? el("div", {class: "banner warn"}, el("div", {class: "grow"}, `Còn ${manual} bài chưa kiểm tra được. Nên kiểm tra lại các bài này (tab “Chi tiết từng link”) rồi mới gửi, để hai danh sách đầy đủ và chính xác.`)) : null,
     el("div", {class: "toolbar"},

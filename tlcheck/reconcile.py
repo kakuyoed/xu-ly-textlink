@@ -18,7 +18,7 @@ from .textnorm import clean_space, url_key
 ACT_KEEP = "GIỮ"
 ACT_REMOVE = "GỠ"
 ACT_DROP = "LOẠI KHỎI DANH SÁCH"
-ACT_MANUAL = "KIỂM TRA TAY"
+ACT_MANUAL = "KIỂM TRA LẠI"
 ACT_DUP = "BỎ DÒNG TRÙNG"
 ACT_TOPUP = "BÙ"
 

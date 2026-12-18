@@ -8,6 +8,7 @@ de nap vao kho du lieu cua trang web (moi file la 1 document).
     python worker.py run --job job.json --out out/<job_id>
     python worker.py run --demo --job-id mau --out out/mau
     python worker.py run --job job.json --out out/<job_id> --recheck urls.txt
+    python worker.py run --job job.json --out out/<job_id> --from-cache   (tinh lai, khong tai lai bai nao)
         (kiem tra lai mot so link bao: chi tai lai cac link nay, cac link khac lay tu lan chay truoc)
     python worker.py assemble --docs a.json b.jsonl --out job.json     (ghep document tu kho du lieu)
     python worker.py domains --job job.json                             (liet ke ten mien can truy cap)
@@ -120,7 +121,9 @@ def _previous_actions(out_dir: Path) -> dict[str, str]:
 
 
 # --------------------------------------------------------------------------- #
-def run_job(job: dict, out_dir: Path, demo: bool = False, recheck: list[str] | None = None) -> dict:
+def run_job(job: dict, out_dir: Path, demo: bool = False, recheck: list[str] | None = None,
+            from_cache: bool = False) -> dict:
+    """from_cache: dung lai toan bo trang da tai lan truoc (chi tinh lai de xuat / bao cao)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     job_id = _s(job.get("id")) or "job"
     cfg = build_config(job.get("config"))
@@ -157,7 +160,10 @@ def run_job(job: dict, out_dir: Path, demo: bool = False, recheck: list[str] | N
     cache = out_dir / "cache"
     if recheck is not None and not cache.exists():
         print("Không còn bộ nhớ đệm của lần chạy trước: tải lại toàn bộ bài báo.", flush=True)
-    fetcher.use_disk_cache(cache, recheck if (recheck is not None and cache.exists()) else None)
+    if from_cache and cache.exists():
+        fetcher.use_disk_cache(cache, [])
+    else:
+        fetcher.use_disk_cache(cache, recheck if (recheck is not None and cache.exists()) else None)
 
     analyzer = Analyzer(cfg, fetcher, plan,
                         IndexChecker(cfg, fetcher, manual, cfg.index_provider),
@@ -270,6 +276,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--job-id")
     r.add_argument("--out", required=True)
     r.add_argument("--demo", action="store_true")
+    r.add_argument("--from-cache", action="store_true", help="khong tai lai bai nao, chi tinh lai tu lan chay truoc")
     r.add_argument("--recheck", help="file danh sach link bao can kiem tra lai (moi dong 1 link, hoac JSON)")
     a = sub.add_parser("assemble")
     a.add_argument("--docs", nargs="+", required=True)
@@ -302,7 +309,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.recheck:
             text = Path(args.recheck).read_text(encoding="utf-8").strip()
             recheck = json.loads(text) if text.startswith("[") else [x.strip() for x in text.splitlines() if x.strip()]
-        res = run_job(job, Path(args.out), demo=args.demo, recheck=recheck)
+        res = run_job(job, Path(args.out), demo=args.demo, recheck=recheck, from_cache=args.from_cache)
     except ValueError as exc:
         print(f"LỖI: {exc}", file=sys.stderr)
         return 2

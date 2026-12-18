@@ -279,7 +279,7 @@ def write_excel(path: str | Path, checks: list[LinkCheck], stats: list[PlanStat]
     kpis = [("Link theo kế hoạch", sm.plan_total), ("Đối tác báo đã đi", sm.reported),
             ("Đạt theo kế hoạch", sm.fulfilled), ("Giữ", sm.keep), ("Gỡ", sm.remove),
             ("  trong đó gỡ vì dư", sm.trim), ("Loại khỏi danh sách", sm.drop),
-            ("Kiểm tra tay (chờ kiểm tra lại)", sm.manual), ("Cần bù", sm.shortage_total), ("Dư", sm.surplus_total)]
+            ("Kiểm tra lại", sm.manual), ("Cần bù", sm.shortage_total), ("Dư", sm.surplus_total)]
     ws.write(3, 0, "Chỉ số", book.f_h)
     ws.write(3, 1, "Số link", book.f_h)
     for i, (k, v) in enumerate(kpis, start=4):

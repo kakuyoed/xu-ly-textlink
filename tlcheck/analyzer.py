@@ -22,7 +22,7 @@ from .topical import REL_NONE, REL_PART, REL_TOXIC, REL_UNKNOWN, TopicResult, sc
 
 # muc do nghiem trong
 SEV_GONE = "LOẠI"         # bai 4xx / khong co link -> loai khoi danh sach
-SEV_MANUAL = "KIỂM TRA TAY"  # 5xx / khong ket noi duoc -> mo tay
+SEV_MANUAL = "KIỂM TRA LẠI"  # 5xx / khong ket noi duoc -> tick kiem tra lai
 SEV_REMOVE = "GỠ"          # link khong dat (sai chu de, sai anchor, an...) -> go (va bu neu thieu)
 SEV_REPLACE = "THAY LINK ĐÍCH"  # khong con dung: doi tac khong doi duoc URL tren goi da dat
 SEV_WARN = "LƯU Ý"         # khong bat buoc xu ly
