@@ -4,7 +4,7 @@
 báo cáo Excel + bản nháp nội dung gửi đối tác (gỡ / bù / sửa / bỏ bớt).
 
 > **Dùng cho cả tổ chức:** bản tiện ích Chrome nằm trong thư mục [`extension/`](extension/), gói cài sẵn ở
-> [`dist/kiem-tra-textlink-bao-v1.1.0.zip`](dist/kiem-tra-textlink-bao-v1.1.0.zip). Cách cài và dùng:
+> [`dist/kiem-tra-textlink-bao-v1.1.1.zip`](dist/kiem-tra-textlink-bao-v1.1.1.zip). Cách cài và dùng:
 > [`extension/HUONG-DAN-CAI-DAT.md`](extension/HUONG-DAN-CAI-DAT.md). Tiện ích chạy ngay trong trình duyệt,
 > không cần Python, cho kết quả trùng với bản Python (đối chiếu 453/453 link báo).
 

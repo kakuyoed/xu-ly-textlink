@@ -661,9 +661,6 @@ const LINK_COLS = [
   ["stt", "STT", "w-stt sticky s1 num c", c => String(c.stt)],
   ["url", "Link báo", "w-url sticky s2", c => el("div", {class: "art"}, el("b", null, c.domain || hostOf(c.url)), safeLink(c.url, pathOf(c.url)))],
   ["http", "Mã HTTP", "c nowrap", c => pillOrDash(c.http)],
-  ["newUrl", "Link báo mới", "w-mid", c => c.newUrl ? safeLink(c.newUrl, hostOf(c.newUrl) + pathOf(c.newUrl), "mono") : el("span", {class: "sub"}, "—")],
-  ["action", "Đề xuất", "w-act", (c, job) => actionCell(c, job)],
-  ["todo", "Việc cần làm", "w-long pre", c => textOrDash(c.todo)],
   ["hasLink", "Có link về site?", "c nowrap", c => pillOrDash(c.hasLink)],
   ["placement", "Vị trí đặt link", "w-sm", c => textOrDash(c.placement)],
   ["anchorFull", "Anchor thực tế trên trang", "w-long", c => markAnchor(c.anchorFull, c.anchor)],
@@ -675,6 +672,8 @@ const LINK_COLS = [
   ["rel", "Rel", "nowrap", c => pillOrDash(c.rel, /^nofollow/.test(c.rel || "") ? "bad" : /^dofollow/.test(c.rel || "") ? "good" : "warn")],
   ["topic", "Nhận định chủ đề", "nowrap", c => pillOrDash(c.topic)],
   ["issues", "Vấn đề phát hiện", "w-long pre", c => textOrDash(c.issues)],
+  ["action", "Đề xuất", "w-act", (c, job) => actionCell(c, job)],
+  ["todo", "Việc cần làm", "w-long pre", c => textOrDash(c.todo)],
 ];
 const actionText = c => !c.manual ? c.action : c.action + " (chỉnh tay" + (c.auto && c.auto !== c.action ? ", công cụ đề xuất " + c.auto : "") + (c.manualNote ? ": " + c.manualNote : "") + ")";
 const linkRowValues = c => LINK_COLS.filter(x => x[0] !== "pick").map(([k]) => k === "planOk" && c.planOk && c.planStt ? c.planOk + " (dòng KH " + c.planStt + ")" : k === "action" ? actionText(c) : c[k]);
@@ -711,7 +710,7 @@ function tabLinks(job, res, redraw){
       el("span", {class: "hint"}, "Tick link báo cần kiểm tra lại (vd. bài lỗi 5xx): công cụ chỉ tải lại các bài này rồi cập nhật danh sách gửi đối tác. Thấy công cụ đánh giá chưa đúng thì đổi ở cột Đề xuất: GIỮ hoặc XÓA LINK; danh sách cần xóa và số link cần bù tính lại ngay.")),
     el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null, LINK_COLS.map(([k, label, cls]) =>
       el("th", {class: cls.replace(/\b(pre|num)\b/g, "")}, k === "pick" ? allBox : label)))), tbody)),
-    el("p", {class: "hint", style: "margin:0"}, `Hiển thị ${list.length}/${res.checks.length} link, đủ 16 cột như file Excel. Kéo ngang bảng để xem các cột bên phải; cột chọn, STT và Link báo luôn giữ cố định.`),
+    el("p", {class: "hint", style: "margin:0"}, `Hiển thị ${list.length}/${res.checks.length} link, đủ 15 cột như file Excel. Kéo ngang bảng để xem các cột bên phải; cột chọn, STT và Link báo luôn giữ cố định.`),
   ];
 }
 function tabPlan(res){
@@ -812,8 +811,8 @@ function downloadReport(job, res){
     XLSX.utils.book_append_sheet(wb, ws0, "Tổng quan");
     const head = LINK_COLS.filter(x => x[0] !== "pick").map(x => x[1]);
     const ws1 = XLSX.utils.aoa_to_sheet([head, ...res.checks.map(linkRowValues)]);
-    ws1["!cols"] = [6, 46, 11, 34, 14, 46, 10, 18, 36, 26, 40, 22, 12, 18, 14, 60].map(wch => ({wch}));
-    ws1["!autofilter"] = {ref: "A1:P" + (res.checks.length + 1)};
+    ws1["!cols"] = [6, 46, 11, 10, 18, 36, 26, 40, 22, 12, 18, 14, 60, 24, 46].map(wch => ({wch}));
+    ws1["!autofilter"] = {ref: "A1:O" + (res.checks.length + 1)};
     XLSX.utils.book_append_sheet(wb, ws1, "Check textlink chi tiết");
     const ws2 = XLSX.utils.aoa_to_sheet([PLAN_HEAD, ...(res.meta.planStats || []).map(planRow)]);
     ws2["!cols"] = [6, 16, 30, 16, 42, 9, 9, 9, 7, 8, 7, 34].map(wch => ({wch}));
