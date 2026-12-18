@@ -7,6 +7,8 @@ de nap vao kho du lieu cua trang web (moi file la 1 document).
 
     python worker.py run --job job.json --out out/<job_id>
     python worker.py run --demo --job-id mau --out out/mau
+    python worker.py run --job job.json --out out/<job_id> --recheck urls.txt
+        (kiem tra lai mot so link bao: chi tai lai cac link nay, cac link khac lay tu lan chay truoc)
     python worker.py assemble --docs a.json b.jsonl --out job.json     (ghep document tu kho du lieu)
     python worker.py domains --job job.json                             (liet ke ten mien can truy cap)
 """
@@ -27,10 +29,10 @@ from tlcheck.config import Config, load_config
 from tlcheck.fetcher import Fetcher
 from tlcheck.indexing import IndexChecker
 from tlcheck.loader import DeployedRow, PlanRow
-from tlcheck.reconcile import PlanStat, Summary, reconcile
-from tlcheck.reconcile import partner_requests
-from tlcheck.report import (conclusions, http_text, link_fields, plan_fields, request_fields,
-                            write_excel)
+from tlcheck.reconcile import (ACT_MANUAL, PlanStat, Summary, reconcile, removal_requests,
+                               topup_requests)
+from tlcheck.report import (conclusions, http_text, link_fields, plan_fields, removal_fields,
+                            topup_fields, write_excel)
 from tlcheck.scope import ScopeProber
 from tlcheck.textnorm import clean_space, nfc, registrable_domain, url_key
 
@@ -101,14 +103,24 @@ def stat_to_dict(st: PlanStat) -> dict:
 def summary_to_dict(sm: Summary) -> dict:
     return {"planTotal": sm.plan_total, "planRows": sm.plan_rows, "reported": sm.reported,
             "uniqueArticles": sm.unique_articles, "valid": sm.valid, "fulfilled": sm.fulfilled, "keep": sm.keep,
-            "remove": sm.remove, "removeReplace": sm.remove_replace, "replace": sm.replace,
-            "drop": sm.drop, "manual": sm.manual, "trim": sm.trim, "offPlan": sm.off_plan,
-            "duplicates": sm.duplicates, "shortage": sm.shortage_total, "surplus": sm.surplus_total,
-            "tolerance": sm.tolerance}
+            "remove": sm.remove, "trim": sm.trim, "drop": sm.drop, "manual": sm.manual, "offPlan": sm.off_plan,
+            "duplicates": sm.duplicates, "shortage": sm.shortage_total, "topupRows": sm.topup_rows,
+            "surplus": sm.surplus_total, "tolerance": sm.tolerance}
+
+
+def _previous_actions(out_dir: Path) -> dict[str, str]:
+    prev: dict[str, str] = {}
+    for f in sorted(out_dir.glob("res-c*.json")):
+        try:
+            for c in json.loads(f.read_text(encoding="utf-8")).get("checks", []):
+                prev[url_key(c.get("url", ""))] = c.get("action", "")
+        except (OSError, json.JSONDecodeError):
+            pass
+    return prev
 
 
 # --------------------------------------------------------------------------- #
-def run_job(job: dict, out_dir: Path, demo: bool = False) -> dict:
+def run_job(job: dict, out_dir: Path, demo: bool = False, recheck: list[str] | None = None) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     job_id = _s(job.get("id")) or "job"
     cfg = build_config(job.get("config"))
@@ -140,6 +152,12 @@ def run_job(job: dict, out_dir: Path, demo: bool = False) -> dict:
         # tu suy ra site dich tu ke hoach
         doms = [registrable_domain(p.target_url) for p in plan]
         cfg.raw["target_domain"] = max(set(doms), key=doms.count)
+
+    prev = _previous_actions(out_dir) if recheck is not None else {}
+    cache = out_dir / "cache"
+    if recheck is not None and not cache.exists():
+        print("Không còn bộ nhớ đệm của lần chạy trước: tải lại toàn bộ bài báo.", flush=True)
+    fetcher.use_disk_cache(cache, recheck if (recheck is not None and cache.exists()) else None)
 
     analyzer = Analyzer(cfg, fetcher, plan,
                         IndexChecker(cfg, fetcher, manual, cfg.index_provider),
@@ -177,7 +195,8 @@ def run_job(job: dict, out_dir: Path, demo: bool = False) -> dict:
 
     emit("res-meta.json", f"{base}/results/meta",
          {"planStats": [stat_to_dict(s) for s in stats],
-          "requests": request_fields(partner_requests(checks, stats)),
+          "removals": removal_fields(removal_requests(checks)),
+          "topups": topup_fields(topup_requests(stats)),
           "targetDomain": cfg.target_domain})
 
     parts = [b64[i:i + CHUNK_B64] for i in range(0, len(b64), CHUNK_B64)]
@@ -190,6 +209,18 @@ def run_job(job: dict, out_dir: Path, demo: bool = False) -> dict:
         "resultChunks": n_chunks, "fileChunks": len(parts), "targetDomain": cfg.target_domain,
         "planCount": len(plan), "deployedCount": len(deployed), "error": "",
     }
+    if recheck is not None:
+        want = {url_key(u) for u in recheck}
+        changes, still = [], 0
+        for c in checks:
+            k = url_key(c.row.article_url)
+            if k not in want or c.duplicate_of:
+                continue
+            still += c.action == ACT_MANUAL
+            if prev.get(k) and prev[k] != c.action:
+                changes.append({"url": c.row.article_url, "before": prev[k], "after": c.action})
+        job_update["recheck"] = {"status": "done", "finishedAt": job_update["finishedAt"], "count": len(want),
+                                 "stillManual": still, "changes": changes}
     emit("job-update.json", base, job_update, op="merge")
     (out_dir / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     return {"summary": job_update["summary"], "files": len(manifest), "out": str(out_dir)}
@@ -239,6 +270,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--job-id")
     r.add_argument("--out", required=True)
     r.add_argument("--demo", action="store_true")
+    r.add_argument("--recheck", help="file danh sach link bao can kiem tra lai (moi dong 1 link, hoac JSON)")
     a = sub.add_parser("assemble")
     a.add_argument("--docs", nargs="+", required=True)
     a.add_argument("--out", required=True)
@@ -266,7 +298,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.job_id:
         job["id"] = args.job_id
     try:
-        res = run_job(job, Path(args.out), demo=args.demo)
+        recheck = None
+        if args.recheck:
+            text = Path(args.recheck).read_text(encoding="utf-8").strip()
+            recheck = json.loads(text) if text.startswith("[") else [x.strip() for x in text.splitlines() if x.strip()]
+        res = run_job(job, Path(args.out), demo=args.demo, recheck=recheck)
     except ValueError as exc:
         print(f"LỖI: {exc}", file=sys.stderr)
         return 2

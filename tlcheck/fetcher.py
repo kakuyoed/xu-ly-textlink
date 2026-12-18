@@ -2,9 +2,15 @@
 """Tai trang: ghi lai ma HTTP, chuoi redirect, co gian cach theo tung domain."""
 from __future__ import annotations
 
+import base64
+import gzip
+import hashlib
+import json
+import shutil
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import requests
@@ -63,6 +69,9 @@ class Fetcher:
         self._host_last: dict[str, float] = {}
         self._guard = threading.Lock()
         self._cache: dict[str, FetchResult] = {}
+        self._disk: Path | None = None
+        self._disk_read = False
+        self._fresh: set[str] = set()
         self._headers = {
             "User-Agent": cfg.http("user_agent", "Mozilla/5.0"),
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -92,12 +101,55 @@ class Fetcher:
                 time.sleep(wait)
             self._host_last[host] = time.monotonic()
 
-    def get(self, url: str, *, use_cache: bool = True) -> FetchResult:
-        if use_cache and url in self._cache:
-            return self._cache[url]
-        res = self._get(url)
+    # ------------------------------------------------------ bo nho dem tren dia
+    def use_disk_cache(self, folder: str | Path, fresh: list[str] | None = None) -> None:
+        """Luu moi lan tai ra dia. Khi fresh != None (kiem tra lai mot so link): chi tai lai
+        cac URL trong fresh, cac URL khac lay tu lan chay truoc de ket qua khong bi xao tron."""
+        self._disk = Path(folder)
+        self._disk_read = fresh is not None
+        self._fresh = {url_key(u) for u in (fresh or [])}
+        if not self._disk_read and self._disk.exists():
+            shutil.rmtree(self._disk)
+        self._disk.mkdir(parents=True, exist_ok=True)
+
+    def _disk_path(self, key: str) -> Path:
+        assert self._disk is not None
+        return self._disk / (hashlib.sha1(key.encode("utf-8")).hexdigest() + ".json.gz")
+
+    def _disk_load(self, url: str, key: str) -> FetchResult | None:
+        if self._disk is None or not self._disk_read or url_key(url) in self._fresh:
+            return None
+        p = self._disk_path(key)
+        if not p.exists():
+            return None
+        try:
+            d = json.loads(gzip.decompress(p.read_bytes()))
+            d["content"] = base64.b64decode(d.get("content") or "")
+            d["chain"] = [tuple(x) for x in d.get("chain") or []]
+            return FetchResult(**d)
+        except Exception:
+            return None
+
+    def _disk_save(self, key: str, res: FetchResult) -> None:
+        if self._disk is None:
+            return
+        d = asdict(res)
+        d["content"] = base64.b64encode(res.content).decode("ascii")
+        try:
+            self._disk_path(key).write_bytes(gzip.compress(json.dumps(d).encode("utf-8"), 5))
+        except OSError:
+            pass
+
+    def get(self, url: str, *, use_cache: bool = True, variant: str = "") -> FetchResult:
+        key = url + variant
+        if use_cache and key in self._cache:
+            return self._cache[key]
+        res = self._disk_load(url, key)
+        if res is None:
+            res = self._get(url)
+            self._disk_save(key, res)
         if use_cache:
-            self._cache[url] = res
+            self._cache[key] = res
         return res
 
     def get_article(self, url: str) -> FetchResult:

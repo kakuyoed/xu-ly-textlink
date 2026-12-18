@@ -71,26 +71,35 @@ Tùy chọn hay dùng:
 
 ## 5. Quy tắc ra đề xuất
 
+Đối tác không sửa được gói textlink đã đặt (không đổi anchor hay URL đích trên cùng một ID), nên chỉ có ba hướng:
+link đạt thì **giữ**, link chưa đạt thì **gỡ**, anchor còn thiếu thì **bù** bằng gói mới.
+
 | Đề xuất | Khi nào |
 |---|---|
 | GIỮ | Link đạt |
-| GỠ | Sai anchor, sai ngữ cảnh, không liên quan chủ đề, link ẩn, nofollow, noindex, ngoài kế hoạch… và gỡ đi vẫn đủ số lượng |
-| GỠ & BÙ | Như trên nhưng gỡ đi thì thiếu số lượng: đối tác gỡ và bù link mới |
-| THAY LINK ĐÍCH | Anchor, ngữ cảnh đúng nhưng URL đích sai, đi qua redirect, hoặc link đích không trả 200 |
-| LOẠI KHỎI DANH SÁCH | Bài lỗi 4xx hoặc không có link về domain kiểm tra |
-| KIỂM TRA TAY | Bài lỗi 5xx hoặc không kết nối được |
-| BỎ BỚT (dư) | Một anchor dư **hơn 3** link: bỏ link chất lượng thấp nhất, giữ link tốt |
+| GỠ | Sai anchor, sai ngữ cảnh, URL đích sai, đi qua trang trung gian, link đích không trả 200, không liên quan chủ đề, link ẩn, nofollow, noindex, ngoài kế hoạch; hoặc anchor dư **hơn 3** link (gỡ link chất lượng thấp nhất) |
+| LOẠI KHỎI DANH SÁCH | Bài lỗi 4xx hoặc không có link về domain kiểm tra: không tính vào số link đã đi |
+| KIỂM TRA TAY | Bài lỗi 5xx hoặc không kết nối được: tick chọn và bấm "Kiểm tra lại" trên trang |
 | BỎ DÒNG TRÙNG | Đối tác báo cùng một bài hai lần |
 
-Dư từ 1 đến 3 link trên một anchor được chấp nhận (đổi ở ô "Số link dư được chấp nhận" hoặc `over_tolerance`). Anchor còn thiếu sinh thêm dòng **BÙ LINK** trong file yêu cầu đối tác.
+Số cần bù của mỗi anchor = Kế hoạch − số link giữ − số bài đang chờ kiểm tra lại. Dư từ 1 đến 3 link được chấp nhận
+(đổi ở ô "Số link dư được chấp nhận" hoặc `over_tolerance`).
 
-**Báo cáo xuất ra**: sheet Tổng quan, Chi tiết từng link (16 cột như trên), Theo kế hoạch (Kế hoạch, Thực tế, Hợp lệ, Gỡ, Thiếu, Dư, Kết luận), Yêu cầu đối tác (Loại yêu cầu, Link báo, Anchor, URL đích, Việc cần làm, Lý do). File gửi đối tác là riêng sheet cuối.
+**Gửi đối tác hai danh sách riêng** (một file Excel, hai sheet):
+
+1. **Báo yêu cầu gỡ**: STT, Yêu cầu (GỠ / LOẠI KHỎI DANH SÁCH), Link báo, Anchor, URL đích, Lý do.
+2. **Textlink cần bù**: cùng định dạng file kế hoạch (STT, Mô tả trước, Từ khóa, Mô tả sau, Dofollow, URL đích, Số link) và cột Ghi chú. Nếu URL đích kế hoạch đang chuyển hướng, dòng bù dùng URL mới; nếu URL đó lỗi, Ghi chú nhắc chọn URL khác.
+
+**Kiểm tra lại**: trên trang, tick các link báo cần kiểm tra lại (các bài KIỂM TRA TAY được tick sẵn) rồi bấm "Kiểm tra lại".
+Claude chỉ tải lại các bài đó, các bài khác giữ kết quả cũ, rồi cập nhật hai danh sách.
+
+**Báo cáo Excel đầy đủ**: Tổng quan, Chi tiết từng link (16 cột), Theo kế hoạch (Kế hoạch, Thực tế, Hợp lệ, Gỡ, Thiếu, Dư, Kết luận) và hai sheet gửi đối tác.
 
 ## 6. Chỉnh `config.yaml` cho từng chiến dịch
 
 - `target_domain`: site đích.
 - `topic`: từ khóa lõi, từ khóa ngành (trên giao diện web hai ô này tự điền theo domain), từ khóa chủ đề cấm (mặc định) và ngưỡng điểm.
-- `media_tiers`: phân hạng đầu báo mặc định, chỉ dùng nội bộ để chọn link giữ lại khi phải bỏ bớt.
+- `media_tiers`: phân hạng đầu báo mặc định, chỉ dùng nội bộ để chọn link giữ lại khi phải gỡ bớt link dư.
 - `rules`: ngưỡng khớp anchor, ngưỡng dư, số link ra ngoài tối đa…
 - `http`: số luồng, thời gian chờ, khoảng nghỉ giữa các lần tải cùng một site.
 

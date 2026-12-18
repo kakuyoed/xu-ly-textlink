@@ -24,7 +24,7 @@ from .topical import REL_NONE, REL_PART, REL_TOXIC, REL_UNKNOWN, TopicResult, sc
 SEV_GONE = "LOẠI"         # bai 4xx / khong co link -> loai khoi danh sach
 SEV_MANUAL = "KIỂM TRA TAY"  # 5xx / khong ket noi duoc -> mo tay
 SEV_REMOVE = "GỠ"          # link khong dat (sai chu de, sai anchor, an...) -> go (va bu neu thieu)
-SEV_REPLACE = "THAY LINK ĐÍCH"  # giu bai, doi URL dich
+SEV_REPLACE = "THAY LINK ĐÍCH"  # khong con dung: doi tac khong doi duoc URL tren goi da dat
 SEV_WARN = "LƯU Ý"         # khong bat buoc xu ly
 SEV_INFO = "THÔNG TIN"
 # ten cu (giu cho ma cu con tham chieu)
@@ -84,6 +84,7 @@ class LinkCheck:
     grade: str = ""
     action: str = ""
     action_detail: str = ""
+    action_reason: str = ""            # ly do gui doi tac (cot "Ly do")
 
     # ------------------------------------------------------------ helper ---
     def add(self, code: str, severity: str, text: str) -> None:
@@ -243,7 +244,7 @@ class Analyzer:
                 # Truoc khi ket luan "khong co link" (-> loai khoi danh sach), tai lai 1 lan:
                 # mot so bao doi khoi sidebar/quang cao giua cac lan tai hoac tra trang rut gon khi bi goi doan.
                 time.sleep(float(self.cfg.http("no_link_retry_delay", 2.0)))
-                fr2 = self.fetcher.get(url, use_cache=False)
+                fr2 = self.fetcher.get(url, use_cache=False, variant="#lan-2")
                 if fr2.status == 200 and fr2.content and fr2.is_html:
                     page2 = parse_page(fr2.content, fr2.final_url or url, self.cfg)
                     if page2.target_links:
@@ -442,14 +443,14 @@ class Analyzer:
                       f"Ngữ cảnh sai kịch bản: kế hoạch \"{self._scenario(plan)}\", "
                       f"thực tế \"{clean_space(link.context_before + ' ' + link.anchor + ' ' + link.context_after)}\"")
             if not c.url_ok:
-                c.add("WRONG_TARGET", SEV_REPLACE,
+                c.add("WRONG_TARGET", SEV_REMOVE,
                       f"URL đích sai: đang trỏ {link.target_url}, kế hoạch {plan.target_url}")
 
         if link.via_redirect:
-            c.add("VIA_REDIRECT", SEV_REPLACE,
-                  f"Link đi qua trang trung gian ({link.href[:90]}), cần trỏ thẳng về URL đích")
+            c.add("VIA_REDIRECT", SEV_REMOVE,
+                  f"Link đi qua trang trung gian ({link.href[:90]}), không trỏ thẳng về URL đích")
         if c.dest_text and (c.dest_status != 200 or c.dest_redirected):
-            c.add("DEST_BROKEN", SEV_REPLACE, f"Link đích hoạt động bất thường: {c.dest_note}")
+            c.add("DEST_BROKEN", SEV_REMOVE, f"Link đích hoạt động bất thường: {c.dest_note}")
 
         if plan is not None and plan.dofollow and link.nofollow:
             c.add("NOFOLLOW", SEV_REMOVE, f"Kế hoạch dofollow nhưng link là nofollow (rel=\"{link.rel}\")")

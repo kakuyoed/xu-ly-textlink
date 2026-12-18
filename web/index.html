@@ -190,7 +190,7 @@ table.wide td{font-size:13px} table.wide th{z-index:2}
 td.w-url a,td.w-mid a{word-break:break-all}
 .nowrap{white-space:nowrap} td.pre{white-space:pre-line}
 th.sticky,td.sticky{position:sticky;background:var(--surface);z-index:1} table.wide th.sticky{background:var(--sunken);z-index:3}
-.s1{left:0} .s2{left:48px;box-shadow:1px 0 0 var(--line)}
+.w-pick{min-width:36px;width:36px;padding-left:8px!important;padding-right:4px!important} .s0{left:0} .s1{left:36px} .s2{left:84px;box-shadow:1px 0 0 var(--line)}
 tr.row:hover td.sticky{background:var(--sunken)}
 table.wide tr.row{cursor:default}
 td mark{background:#FFE9A8;color:inherit;border-radius:2px;padding:0 1px}
@@ -399,15 +399,14 @@ const splitList = s => String(s || "").split(/[\n,;]+/).map(clean).filter(Boolea
 const S = {db: null, user: null, comments: null, downloads: null, uid: null, canWrite: null, dbState: "loading",
   jobs: [], current: null, view: "loading", tab: "links", filter: "ALL", q: "", open: new Set(),
   results: {}, loadingResults: {}, form: {plan: null, dep: null, planName: "", depName: "", name: "", busy: false},
-  claude: "off"};
+  claude: "off", sel: {}, resKey: {}};
 
 const ACT = {
-  "GIỮ": {cls: "good", seg: "seg-good"}, "GỠ": {cls: "bad", seg: "seg-bad"}, "GỠ & BÙ": {cls: "bad", seg: "seg-bad"},
-  "THAY LINK ĐÍCH": {cls: "warn", seg: "seg-warn"}, "LOẠI KHỎI DANH SÁCH": {cls: "orange", seg: "seg-orange"},
-  "BỎ BỚT (dư)": {cls: "violet", seg: "seg-violet"}, "KIỂM TRA TAY": {cls: "info", seg: "seg-info"},
-  "BỎ DÒNG TRÙNG": {cls: "", seg: "seg-mute"}, "BÙ LINK": {cls: "orange", seg: "seg-orange"},
+  "GIỮ": {cls: "good", seg: "seg-good"}, "GỠ": {cls: "bad", seg: "seg-bad"},
+  "LOẠI KHỎI DANH SÁCH": {cls: "orange", seg: "seg-orange"}, "KIỂM TRA TAY": {cls: "info", seg: "seg-info"},
+  "BỎ DÒNG TRÙNG": {cls: "", seg: "seg-mute"}, "BÙ": {cls: "violet", seg: "seg-violet"},
 };
-const ACT_ORDER = ["GỠ & BÙ", "GỠ", "THAY LINK ĐÍCH", "LOẠI KHỎI DANH SÁCH", "BỎ BỚT (dư)", "KIỂM TRA TAY", "BỎ DÒNG TRÙNG", "GIỮ"];
+const ACT_ORDER = ["GỠ", "LOẠI KHỎI DANH SÁCH", "KIỂM TRA TAY", "BỎ DÒNG TRÙNG", "GIỮ"];
 const STATUS = {
   queued: {text: "Chờ chạy", cls: "info"}, running: {text: "Đang chạy", cls: "warn"},
   done: {text: "Xong", cls: "good"}, error: {text: "Lỗi", cls: "bad"},
@@ -643,7 +642,7 @@ function viewJob(){
   if (job.status === "error") return [head, el("div", {class: "banner bad"}, el("div", {class: "grow"}, el("strong", null, "Lượt kiểm tra bị lỗi"), job.error || "Không rõ nguyên nhân."))];
   if (!res) return [head, el("div", {class: "card empty"}, "Đang tải kết quả…")];
   if (res.error) return [head, el("div", {class: "banner bad"}, el("div", {class: "grow"}, "Không tải được kết quả. Hãy mở lại lượt này sau ít phút."))];
-  return [head, ...summaryBlock(job, res), tabsBlock(job, res)];
+  return [head, recheckBanner(job, res), ...summaryBlock(job, res), tabsBlock(job, res)].filter(Boolean);
 }
 function waitingCard(job, st){
   const running = job.status === "running";
@@ -669,32 +668,88 @@ function summaryBlock(job, res){
   const counts = {}; res.checks.forEach(c => counts[c.action] = (counts[c.action] || 0) + 1);
   const total = res.checks.length || 1;
   const groups = ACT_ORDER.map(k => ({name: k, seg: (ACT[k] || {}).seg || "seg-mute", n: counts[k] || 0})).filter(g => g.n);
-  const rm = (s.remove || 0) + (s.removeReplace || 0);
   return [
     el("div", {class: "kpis"},
       kpi("accent", s.planTotal, "Link theo kế hoạch", (s.planRows || 0) + " dòng anchor"),
       kpi("", s.reported, "Đối tác báo đã đi", (s.uniqueArticles || 0) + " bài báo"),
-      kpi((s.fulfilled || 0) < (s.planTotal || 0) ? "warn" : "good", (s.fulfilled || 0) + "/" + (s.planTotal || 0), "Đạt theo kế hoạch", (s.valid || 0) + " link hợp lệ"),
-      kpi(s.shortage ? "bad" : "good", s.shortage, "Thiếu, cần bù", s.surplus ? "dư " + s.surplus + " link" : null),
-      kpi(rm ? "bad" : "good", rm, "Cần gỡ", s.removeReplace ? s.removeReplace + " gỡ & bù" : null),
-      kpi(s.replace ? "warn" : "good", s.replace, "Thay link đích"),
-      kpi(s.drop ? "orange" : "good", s.drop, "Loại khỏi danh sách"),
-      kpi(s.trim ? "violet" : "good", s.trim, "Dư, đề nghị bỏ bớt", "ngưỡng +" + (s.tolerance ?? 3) + "/anchor"),
-      kpi(s.manual ? "info" : "good", s.manual, "Kiểm tra tay")),
+      kpi((s.fulfilled || 0) < (s.planTotal || 0) ? "warn" : "good", (s.fulfilled || 0) + "/" + (s.planTotal || 0), "Đạt theo kế hoạch", s.surplus ? "dư " + s.surplus + " link" : null),
+      kpi("good", s.keep, "Giữ"),
+      kpi(s.remove ? "bad" : "good", s.remove, "Gỡ", s.trim ? s.trim + " link gỡ vì dư" : null),
+      kpi(s.drop ? "orange" : "good", s.drop, "Loại khỏi danh sách", "bài lỗi / không có link"),
+      kpi(s.shortage ? "violet" : "good", s.shortage, "Cần bù", s.topupRows ? s.topupRows + " anchor" : null),
+      kpi(s.manual ? "info" : "good", s.manual, "Chờ kiểm tra lại", "lỗi 5xx / không kết nối")),
     el("div", {class: "split"},
       el("div", {class: "card card-pad"}, el("h3", null, "Kết luận"),
         el("ul", {class: "bullets"}, (job.conclusions || []).map(t => el("li", null, t)))),
       el("div", {class: "card card-pad"}, el("h3", null, "Đề xuất cho " + res.checks.length + " link"),
         el("div", {class: "bar", role: "img", "aria-label": groups.map(g => g.name + " " + g.n).join(", ")}, groups.map(g => el("i", {class: g.seg, style: "width:" + (g.n / total * 100) + "%"}))),
-        el("div", {class: "legend"}, groups.map(g => el("span", null, el("i", {class: g.seg}), g.name + " ", el("b", {class: "num"}, String(g.n))))))),
+        el("div", {class: "legend"}, groups.map(g => el("span", null, el("i", {class: g.seg}), g.name + " ", el("b", {class: "num"}, String(g.n))))),
+        el("p", {class: "hint", style: "margin:12px 0 0"}, "Đối tác không sửa được gói textlink đã đặt, nên link chưa đạt thì gỡ, anchor còn thiếu thì bù bằng gói mới."))),
   ];
 }
+/* ---------------------------------------------------------- kiem tra lai link --- */
+function selOf(job, res){
+  if (!S.sel[job.id]){
+    const pending = job.recheck && (job.recheck.status === "queued" || job.recheck.status === "running");
+    S.sel[job.id] = new Set(pending ? [] : res.checks.filter(c => c.action === "KIỂM TRA TAY").map(c => c.url));
+  }
+  return S.sel[job.id];
+}
+function recheckBanner(job, res){
+  const rc = job.recheck || null, manual = res.checks.filter(c => c.action === "KIỂM TRA TAY").length;
+  if (rc && (rc.status === "queued" || rc.status === "running")){
+    const btn = rc.status === "queued" && S.claude === "available" ? el("button", {class: "btn", type: "button", onclick: async e => {
+      const b = e.currentTarget; b.disabled = true; const ok = await callRecheck(job, rc.urls || [], b);
+      toast(ok ? "Đã gọi Claude kiểm tra lại." : "Chưa gọi được Claude từ trang. Hãy nhắn: kiểm tra lại lượt " + job.id); b.disabled = false; }}, "Gọi Claude chạy ngay") : null;
+    return el("div", {class: "banner info"}, el("div", {class: "grow"},
+      el("strong", null, rc.status === "running" ? `Đang kiểm tra lại ${(rc.urls || []).length} link báo…` : `Đã gửi yêu cầu kiểm tra lại ${(rc.urls || []).length} link báo, đang chờ chạy.`),
+      " Kết quả bên dưới là của lần kiểm tra trước; trang tự cập nhật khi xong."), btn);
+  }
+  const parts = [];
+  if (rc && rc.status === "done"){
+    const ch = rc.changes || [];
+    parts.push(el("div", null, el("strong", null, `Đã kiểm tra lại ${rc.count || 0} link báo lúc ${fmtDate(rc.finishedAt)}. `),
+      ch.length ? `${ch.length} link đổi đề xuất: ` + ch.slice(0, 4).map(x => `${hostOf(x.url)} ${x.before} → ${x.after}`).join("; ") + (ch.length > 4 ? "…" : "") + ". " : "Không link nào đổi đề xuất. ",
+      rc.stillManual ? `${rc.stillManual} bài vẫn chưa kiểm tra được.` : ""));
+  }
+  if (manual) parts.push(el("div", null, el("strong", null, `${manual} bài chưa kiểm tra được`),
+    " (lỗi 5xx hoặc không kết nối). Chúng đã được tick sẵn ở bảng “Chi tiết từng link”: bấm “Kiểm tra lại” trước khi gửi đối tác. Nếu các bài này vẫn lỗi, số link cần bù có thể tăng."));
+  if (!parts.length) return null;
+  return el("div", {class: "banner " + (manual ? "warn" : "info")}, el("div", {class: "grow"}, ...parts),
+    manual && S.db && S.canWrite !== false ? el("button", {class: "btn primary", type: "button", onclick: e => {
+      const set = selOf(job, res); res.checks.filter(c => c.action === "KIỂM TRA TAY").forEach(c => set.add(c.url));
+      submitRecheck(job, [...set], e.currentTarget); }}, "Kiểm tra lại") : null);
+}
+async function callRecheck(job, urls, anchorEl){
+  if (!S.comments || !S.comments.sendToClaude) return false;
+  try {
+    await refreshClaude(); if (S.claude !== "available") return false;
+    const anchor = await S.comments.anchorFor(anchorEl || $("btn-new"));
+    await S.comments.sendToClaude({anchor, text: `Kiểm tra lại ${urls.length} link báo của lượt ${job.id} (${job.name || ""}).`});
+    return true;
+  } catch { return false; }
+}
+async function submitRecheck(job, urls, btn){
+  urls = [...new Set(urls)].filter(u => /^https?:\/\//i.test(u));
+  if (!urls.length){ toast("Hãy tick ít nhất một link báo."); return; }
+  if (!S.db) return;
+  btn.disabled = true;
+  const rc = {status: "queued", urls, requestedAt: new Date().toISOString(), requestedBy: S.uid || "", count: urls.length, changes: [], stillManual: 0, finishedAt: ""};
+  try { await S.db.doc("jobs/" + job.id).update({recheck: rc}); }
+  catch { btn.disabled = false; toast("Chưa gửi được yêu cầu: tài khoản chưa có quyền ghi, hoặc lỗi mạng."); return; }
+  job.recheck = rc; S.sel[job.id] = new Set();
+  const ok = await callRecheck(job, urls, btn);
+  toast(ok ? `Đã gửi ${urls.length} link để Claude kiểm tra lại.` : `Đã lưu yêu cầu kiểm tra lại ${urls.length} link, đang chờ chạy.`);
+  go();
+}
 function tabsBlock(job, res){
-  const nReq = (res.meta.requests || []).length;
-  const tabs = [["links", "Chi tiết từng link"], ["plan", "Theo kế hoạch"], ["partner", "Yêu cầu đối tác" + (nReq ? " (" + nReq + ")" : "")]];
+  const nRem = (res.meta.removals || []).length, tops = res.meta.topups || [], nTop = tops.reduce((a, t) => a + (t.qty || 0), 0);
+  const tabs = [["links", "Chi tiết từng link"], ["plan", "Theo kế hoạch"],
+    ["remove", "1. Báo yêu cầu gỡ" + (nRem ? " (" + nRem + ")" : "")], ["topup", "2. Textlink cần bù" + (nTop ? " (" + nTop + ")" : "")]];
   if (!tabs.some(t => t[0] === S.tab)) S.tab = "links";
   const body = el("div", {style: "display:flex;flex-direction:column;gap:12px"});
-  const draw = () => body.replaceChildren(...(S.tab === "links" ? tabLinks(res, draw) : S.tab === "plan" ? tabPlan(res) : tabPartner(job, res, draw)).filter(Boolean));
+  const draw = () => body.replaceChildren(...(S.tab === "links" ? tabLinks(job, res, draw) : S.tab === "plan" ? tabPlan(res)
+    : S.tab === "remove" ? tabRemove(job, res, draw) : tabTopup(job, res)).filter(Boolean));
   const bar = el("div", {class: "tabs", role: "tablist"}, tabs.map(([k, label]) => el("button", {class: "tab", type: "button", role: "tab", "aria-selected": S.tab === k ? "true" : "false",
     onclick: e => { S.tab = k; S.filter = "ALL"; S.q = ""; bar.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", "false")); e.currentTarget.setAttribute("aria-selected", "true"); draw(); }}, label)));
   draw();
@@ -716,6 +771,7 @@ function markAnchor(full, anchor){
 }
 /* 16 cot giong file Excel "Chi tiet tung link". */
 const LINK_COLS = [
+  ["pick", "", "w-pick sticky s0 c", null],
   ["stt", "STT", "w-stt sticky s1 num c", c => String(c.stt)],
   ["url", "Link báo", "w-url sticky s2", c => el("div", {class: "art"}, el("b", null, c.domain || hostOf(c.url)), safeLink(c.url, pathOf(c.url)))],
   ["http", "Mã HTTP", "c nowrap", c => pillOrDash(c.http)],
@@ -734,25 +790,43 @@ const LINK_COLS = [
   ["topic", "Nhận định chủ đề", "nowrap", c => pillOrDash(c.topic)],
   ["issues", "Vấn đề phát hiện", "w-long pre", c => textOrDash(c.issues)],
 ];
-function tabLinks(res, redraw){
+function tabLinks(job, res, redraw){
   const counts = {}; res.checks.forEach(c => counts[c.action] = (counts[c.action] || 0) + 1);
-  const q = looseKey(S.q);
+  const q = looseKey(S.q), sel = selOf(job, res);
+  const pending = job.recheck && (job.recheck.status === "queued" || job.recheck.status === "running");
+  const canAsk = S.db && S.canWrite !== false && !job.sample && !pending;
   const list = res.checks.filter(c => (S.filter === "ALL" || c.action === S.filter) &&
     (!q || looseKey([c.url, c.newUrl, c.anchorFull, c.anchor, c.target, c.todo, c.issues].join(" ")).includes(q)));
   const chip = (k, label, n) => el("button", {class: "chip", type: "button", "aria-pressed": S.filter === k ? "true" : "false", onclick: () => { S.filter = k; redraw(); }}, label, el("b", {class: "num"}, String(n)));
   const search = el("input", {class: "search", type: "search", id: "q", placeholder: "Tìm theo link, anchor, URL đích…", value: S.q, "aria-label": "Tìm trong danh sách link"});
   search.addEventListener("input", () => { S.q = search.value; const pos = search.selectionStart; redraw(); const n = $("q"); if (n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch {} } });
-  const tbody = el("tbody", null, list.map(c => el("tr", {class: "row s-" + ((ACT[c.action] || {}).cls || "mute")}, LINK_COLS.map(([, , cls, f]) => el("td", {class: cls}, f(c))))));
+  const askBtn = el("button", {class: "btn " + (sel.size ? "primary" : ""), type: "button", disabled: !sel.size || !canAsk ? true : null,
+    title: job.sample ? "Lượt mẫu không chạy lại được" : pending ? "Đang có một yêu cầu kiểm tra lại" : null,
+    onclick: e => submitRecheck(job, [...sel], e.currentTarget)}, `Kiểm tra lại ${sel.size} link đã chọn`);
+  const syncBtn = () => { askBtn.textContent = `Kiểm tra lại ${sel.size} link đã chọn`; askBtn.disabled = !sel.size || !canAsk; askBtn.className = "btn " + (sel.size ? "primary" : ""); };
+  const box = c => { const b = el("input", {type: "checkbox", "aria-label": "Chọn để kiểm tra lại " + c.url, checked: sel.has(c.url) ? true : null, disabled: canAsk ? null : true});
+    b.addEventListener("change", () => { b.checked ? sel.add(c.url) : sel.delete(c.url); syncBtn(); }); return b; };
+  const tbody = el("tbody", null, list.map(c => el("tr", {class: "row s-" + ((ACT[c.action] || {}).cls || "mute")},
+    LINK_COLS.map(([k, , cls, f]) => el("td", {class: cls}, k === "pick" ? box(c) : f(c))))));
   if (!list.length) tbody.append(el("tr", null, el("td", {colspan: LINK_COLS.length, class: "empty"}, "Không có link nào khớp bộ lọc.")));
+  const allBox = el("input", {type: "checkbox", "aria-label": "Chọn tất cả link đang hiển thị", disabled: canAsk ? null : true,
+    checked: list.length && list.every(c => sel.has(c.url)) ? true : null});
+  allBox.addEventListener("change", () => { list.forEach(c => allBox.checked ? sel.add(c.url) : sel.delete(c.url)); redraw(); });
   return [
     el("div", {class: "toolbar"}, chip("ALL", "Tất cả", res.checks.length), ACT_ORDER.filter(k => counts[k]).map(k => chip(k, k, counts[k])), search),
-    el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null, LINK_COLS.map(([, label, cls]) => el("th", {class: cls.replace(/\b(pre|num)\b/g, "")}, label)))), tbody)),
-    el("p", {class: "hint", style: "margin:0"}, `Hiển thị ${list.length}/${res.checks.length} link, đủ 16 cột như file Excel. Kéo ngang bảng để xem các cột bên phải; cột STT và Link báo luôn giữ cố định.`),
+    el("div", {class: "toolbar"}, askBtn,
+      counts["KIỂM TRA TAY"] ? el("button", {class: "btn ghost", type: "button", disabled: canAsk ? null : true, onclick: () => {
+        res.checks.filter(c => c.action === "KIỂM TRA TAY").forEach(c => sel.add(c.url)); redraw(); }}, "Chọn các bài KIỂM TRA TAY") : null,
+      sel.size ? el("button", {class: "btn ghost", type: "button", onclick: () => { sel.clear(); redraw(); }}, "Bỏ chọn") : null,
+      el("span", {class: "hint"}, job.sample ? "Lượt mẫu không chạy lại được." : "Tick link báo cần kiểm tra lại (vd. bài lỗi 5xx), Claude sẽ chỉ tải lại các bài này rồi cập nhật hai danh sách gửi đối tác.")),
+    el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null, LINK_COLS.map(([k, label, cls]) =>
+      el("th", {class: cls.replace(/\b(pre|num)\b/g, "")}, k === "pick" ? allBox : label)))), tbody)),
+    el("p", {class: "hint", style: "margin:0"}, `Hiển thị ${list.length}/${res.checks.length} link, đủ 16 cột như file Excel. Kéo ngang bảng để xem các cột bên phải; cột chọn, STT và Link báo luôn giữ cố định.`),
   ];
 }
 function tabPlan(res){
   const rows = res.meta.planStats || [];
-  const cls = s => /^Thiếu/.test(s) ? "bad" : /bỏ bớt/.test(s) ? "violet" : /^Dư/.test(s) ? "warn" : "good";
+  const cls = s => /^Thiếu/.test(s) ? "bad" : /– gỡ/.test(s) ? "violet" : /^Dư|kiểm tra lại/.test(s) ? "warn" : "good";
   const n = (v, bad) => el("td", {class: "num c"}, v ? el("b", {style: bad ? "color:var(--" + bad + ")" : null}, String(v)) : el("span", {class: "sub"}, "0"));
   const sub = v => v ? v : el("span", {class: "sub"}, "—");
   return [el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null,
@@ -766,45 +840,74 @@ function tabPlan(res){
       el("td", {class: "w-mid"}, el("span", {class: "pill " + cls(r.status)}, r.status))))))),
     el("p", {class: "hint", style: "margin:0"}, "Thực tế: số link đối tác đã đi cho anchor này. Hợp lệ: số link được giữ. Thiếu = Kế hoạch − Hợp lệ (đối tác cần bù). Dư vượt ngưỡng thì đề nghị bỏ bớt.")];
 }
-const REQ_ORDER = ["GỠ & BÙ", "BÙ LINK", "GỠ", "THAY LINK ĐÍCH", "LOẠI KHỎI DANH SÁCH", "BỎ BỚT (dư)"];
-const REQ_HEAD = ["#", "Loại yêu cầu", "Link báo", "Anchor", "URL đích", "Việc cần làm", "Lý do"];
-const reqRow = r => [r.n, r.kind, r.article, r.anchor, r.target, r.todo, r.reason];
-function tabPartner(job, res, redraw){
-  const reqs = res.meta.requests;
-  if (!reqs) return [el("div", {class: "card empty"}, "Lượt này chạy bằng phiên bản cũ nên chưa có bảng yêu cầu. Hãy tạo lại lượt kiểm tra để có bảng.")];
-  if (!reqs.length) return [el("div", {class: "card empty"}, "Không có yêu cầu nào cần gửi đối tác: mọi link đều đạt.")];
+const REM_HEAD = ["STT", "Yêu cầu", "Link báo", "Anchor", "URL đích", "Lý do"];
+const remRow = r => [r.n, r.kind, r.article, r.anchor, r.target, r.reason];
+const topHead = tops => ["STT", "Mô tả trước", "Từ khóa", "Mô tả sau", "Dofollow", "URL đích", "Số link: " + tops.reduce((a, t) => a + (t.qty || 0), 0), "Ghi chú"];
+const topRow = t => [t.n, t.before, t.keyword, t.after, t.dofollow, t.target, t.qty, t.note];
+const urlCell = u => /^https?:/i.test(u || "") ? safeLink(u, hostOf(u) + pathOf(u), "mono") : textOrDash(u);
+function partnerTools(job, res, which){
+  const rows = which === "remove" ? [REM_HEAD, ...(res.meta.removals || []).map(remRow)] : [topHead(res.meta.topups || []), ...(res.meta.topups || []).map(topRow)];
+  const manual = res.checks.filter(c => c.action === "KIỂM TRA TAY").length;
+  return [
+    manual ? el("div", {class: "banner warn"}, el("div", {class: "grow"}, `Còn ${manual} bài chưa kiểm tra được. Nên kiểm tra lại các bài này (tab “Chi tiết từng link”) rồi mới gửi, để hai danh sách đầy đủ và chính xác.`)) : null,
+    el("div", {class: "toolbar"},
+      S.downloads ? el("button", {class: "btn primary", type: "button", onclick: e => downloadPartner(job, res, e.currentTarget)}, "Tải file Excel gửi đối tác (2 danh sách)") : null,
+      el("button", {class: "btn", type: "button", onclick: async () => {
+        const tsv = rows.map(r => r.map(v => String(v ?? "").replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n");
+        try { await navigator.clipboard.writeText(tsv); toast("Đã sao chép bảng, dán thẳng vào Excel hoặc Google Sheets."); } catch { toast("Trình duyệt không cho sao chép, hãy dùng nút tải Excel."); } }}, "Sao chép bảng này")),
+  ];
+}
+function tabRemove(job, res, redraw){
+  const reqs = res.meta.removals;
+  if (!reqs) return [el("div", {class: "card empty"}, "Lượt này chạy bằng phiên bản cũ nên chưa có danh sách này. Hãy kiểm tra lại hoặc tạo lượt mới.")];
+  if (!reqs.length) return [...partnerTools(job, res, "remove"), el("div", {class: "card empty"}, "Không có bài nào cần gỡ.")];
   const counts = {}; reqs.forEach(r => counts[r.kind] = (counts[r.kind] || 0) + 1);
   const list = reqs.filter(r => S.filter === "ALL" || r.kind === S.filter);
   const chip = (k, label, n) => el("button", {class: "chip", type: "button", "aria-pressed": S.filter === k ? "true" : "false", onclick: () => { S.filter = k; redraw(); }}, label, el("b", {class: "num"}, String(n)));
-  const link = u => /^https?:/i.test(u || "") ? safeLink(u, hostOf(u) + pathOf(u), "mono") : textOrDash(u);
   return [
-    el("div", {class: "toolbar"},
-      S.downloads ? el("button", {class: "btn primary", type: "button", onclick: e => downloadPartner(job, reqs, e.currentTarget)}, "Tải file Excel gửi đối tác") : null,
-      el("button", {class: "btn", type: "button", onclick: async () => {
-        const tsv = [REQ_HEAD, ...reqs.map(reqRow)].map(r => r.map(v => String(v ?? "").replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n");
-        try { await navigator.clipboard.writeText(tsv); toast("Đã sao chép bảng, dán thẳng vào Excel hoặc Google Sheets."); } catch { toast("Trình duyệt không cho sao chép, hãy dùng nút tải Excel."); } }}, "Sao chép bảng"),
-      el("span", {class: "hint"}, "Cùng định dạng với sheet “Yêu cầu đối tác” trong báo cáo Excel.")),
-    el("div", {class: "toolbar"}, chip("ALL", "Tất cả", reqs.length), REQ_ORDER.filter(k => counts[k]).map(k => chip(k, k, counts[k]))),
-    el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null, REQ_HEAD.map((h, i) => el("th", {class: i === 0 ? "c" : null}, h)))),
+    ...partnerTools(job, res, "remove"),
+    el("div", {class: "toolbar"}, chip("ALL", "Tất cả", reqs.length), ["GỠ", "LOẠI KHỎI DANH SÁCH"].filter(k => counts[k]).map(k => chip(k, k, counts[k])),
+      el("span", {class: "hint"}, "GỠ: gỡ link khỏi bài. LOẠI KHỎI DANH SÁCH: bài lỗi hoặc không có link, không tính vào số link đã đi.")),
+    el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null, REM_HEAD.map((h, i) => el("th", {class: i === 0 ? "c" : null}, h)))),
       el("tbody", null, list.map(r => el("tr", {class: "row s-" + ((ACT[r.kind] || {}).cls || "mute")},
-        el("td", {class: "num c"}, String(r.n)), el("td", {class: "nowrap"}, actPill(r.kind)), el("td", {class: "w-url"}, link(r.article)),
-        el("td", {class: "w-mid"}, textOrDash(r.anchor)), el("td", {class: "w-mid"}, link(r.target)),
-        el("td", {class: "w-long pre"}, textOrDash(r.todo)), el("td", {class: "w-long pre"}, textOrDash(r.reason))))))),
+        el("td", {class: "num c"}, String(r.n)), el("td", {class: "nowrap"}, actPill(r.kind)), el("td", {class: "w-url"}, urlCell(r.article)),
+        el("td", {class: "w-mid"}, textOrDash(r.anchor)), el("td", {class: "w-mid"}, urlCell(r.target)), el("td", {class: "w-long pre"}, textOrDash(r.reason))))))),
   ];
 }
-async function downloadPartner(job, reqs, btn){
+function tabTopup(job, res){
+  const tops = res.meta.topups;
+  if (!tops) return [el("div", {class: "card empty"}, "Lượt này chạy bằng phiên bản cũ nên chưa có danh sách này. Hãy kiểm tra lại hoặc tạo lượt mới.")];
+  if (!tops.length) return [...partnerTools(job, res, "topup"), el("div", {class: "card empty"}, "Không anchor nào thiếu link, không cần bù.")];
+  const head = topHead(tops);
+  return [
+    ...partnerTools(job, res, "topup"),
+    el("p", {class: "hint", style: "margin:0"}, "Cùng định dạng file kế hoạch ban đầu để đối tác triển khai gói textlink mới. Cột Ghi chú giải thích vì sao thiếu."),
+    el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null, head.map((h, i) => el("th", {class: [0, 4, 6].includes(i) ? "c" : null}, h)))),
+      el("tbody", null, tops.map(t => el("tr", null,
+        el("td", {class: "num c"}, String(t.n)), el("td", {class: "w-sm"}, textOrDash(t.before)), el("td", {class: "w-mid"}, el("b", null, t.keyword)),
+        el("td", {class: "w-sm"}, textOrDash(t.after)), el("td", {class: "num c"}, String(t.dofollow)), el("td", {class: "w-mid"}, urlCell(t.target)),
+        el("td", {class: "num c"}, el("b", null, String(t.qty))), el("td", {class: "w-long pre"}, textOrDash(t.note))))))),
+  ];
+}
+async function downloadPartner(job, res, btn){
   btn.disabled = true;
   try {
     const dom = job.targetDomain || (job.config && job.config.targetDomain) || "";
-    const aoa = [["Yêu cầu điều chỉnh textlink báo" + (dom ? " – " + dom : "")], [(job.name || "") + (fmtDate(job.createdAt) ? " · " + fmtDate(job.createdAt) : "")], [], REQ_HEAD, ...reqs.map(reqRow)];
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws["!cols"] = [5, 18, 48, 32, 42, 52, 52].map(wch => ({wch}));
-    ws["!autofilter"] = {ref: "A4:G" + (4 + reqs.length)};
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Yêu cầu đối tác");
+    const day = new Date().toLocaleDateString("vi-VN");
+    const rem = res.meta.removals || [], tops = res.meta.topups || [];
+    const ws1 = XLSX.utils.aoa_to_sheet([["Danh sách báo yêu cầu gỡ" + (dom ? " – " + dom : "")],
+      ["Ngày rà soát: " + day + " · GỠ: gỡ link khỏi bài · LOẠI KHỎI DANH SÁCH: bài lỗi / không có link, không tính vào số link đã đi"], [], REM_HEAD, ...rem.map(remRow)]);
+    ws1["!cols"] = [6, 18, 52, 32, 44, 64].map(wch => ({wch}));
+    if (rem.length) ws1["!autofilter"] = {ref: "A4:F" + (4 + rem.length)};
+    const ws2 = XLSX.utils.aoa_to_sheet([["Danh sách textlink cần bù (triển khai gói mới)" + (dom ? " – " + dom : "")],
+      ["Ngày rà soát: " + day + " · Cùng định dạng file kế hoạch"], [], topHead(tops), ...tops.map(topRow)]);
+    ws2["!cols"] = [6, 18, 34, 18, 10, 50, 11, 52].map(wch => ({wch}));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws1, "1. Báo yêu cầu gỡ"); XLSX.utils.book_append_sheet(wb, ws2, "2. Textlink cần bù");
     const data = XLSX.write(wb, {bookType: "xlsx", type: "array"});
     const slug = stripAccents(job.name || "doi-tac").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "doi-tac";
-    await S.downloads.save({filename: "yeu-cau-doi-tac-" + slug + ".xlsx", data: new Blob([data], {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})});
-    toast("Đã lưu file yêu cầu đối tác.");
+    await S.downloads.save({filename: "gui-doi-tac-" + slug + ".xlsx", data: new Blob([data], {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})});
+    toast("Đã lưu file gửi đối tác.");
   } catch (e){ if (!e || e.code !== "declined") toast("Chưa tải được file. Hãy thử lại."); }
   btn.disabled = false;
 }
@@ -850,10 +953,21 @@ function onJobs(snap){
   S.jobs = snap.docs.map(d => ({id: d.id, ...(d.data() || {})})).filter(j => j.status)
     .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
   if (!snap.metadata || !snap.metadata.fromCache) S.dbState = "ready"; else if (S.dbState === "loading" && S.jobs.length) S.dbState = "ready";
-  for (const j of S.jobs) if (j.status === "done" && prev.get(j.id) && prev.get(j.id) !== "done"){ delete S.results[j.id]; if (S.current === j.id) ensureResults(j.id); toast("Lượt “" + (j.name || j.id) + "” đã chạy xong."); }
+  const prevFin = new Map(Object.entries(S.resKey));
+  for (const j of S.jobs){
+    const key = (j.finishedAt || "") + "|" + ((j.recheck && j.recheck.status) || "");
+    const was = prevFin.get(j.id); S.resKey[j.id] = key;
+    if (j.status !== "done") continue;
+    if (prev.get(j.id) && prev.get(j.id) !== "done"){ delete S.results[j.id]; delete S.sel[j.id]; if (S.current === j.id) ensureResults(j.id); toast("Lượt “" + (j.name || j.id) + "” đã chạy xong."); }
+    else if (was !== undefined && was !== key){
+      if ((was.split("|")[0] || "") !== (j.finishedAt || "")){ delete S.results[j.id]; delete S.sel[j.id]; if (S.current === j.id) ensureResults(j.id); }
+      if (j.recheck && j.recheck.status === "done" && !was.endsWith("|done")) toast("Đã kiểm tra lại xong " + (j.recheck.count || 0) + " link của lượt “" + (j.name || j.id) + "”.");
+      if (S.current === j.id && S.view === "job") S.forceGo = true;
+    }
+  }
   if (S.view === "loading") pickDefault();
   else if (S.view === "job"){ const cur = S.jobs.find(j => j.id === S.current); if (cur && cur.status === "done" && !S.results[cur.id]) ensureResults(cur.id);
-    const changed = !cur || prev.get(cur.id) !== cur.status; if (changed) go(); else renderRail(); }
+    const changed = !cur || prev.get(cur.id) !== cur.status || S.forceGo; S.forceGo = false; if (changed) go(); else renderRail(); }
   else renderRail();
 }
 async function boot(){

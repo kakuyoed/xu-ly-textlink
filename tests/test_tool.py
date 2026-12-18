@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Kiem thu tu dong.  Chay:  python -m pytest tests -q"""
+import json
 import sys
 from pathlib import Path
 
@@ -95,16 +96,16 @@ def _one(by_dom, domain, i=0):
 @pytest.mark.parametrize("domain,idx,action,code", [
     ("kinhtemoitruong.vn", 0, "GIỮ", None),
     ("baodansinh.vn", 0, "LOẠI KHỎI DANH SÁCH", "HTTP_4XX"),
-    ("petrotimes.vn", 0, "GỠ & BÙ", "WRONG_ANCHOR"),
-    ("vietnamfinance.vn", 0, "GỠ & BÙ", "NOFOLLOW"),
-    ("theleader.vn", 0, "THAY LINK ĐÍCH", "WRONG_TARGET"),
+    ("petrotimes.vn", 0, "GỠ", "WRONG_ANCHOR"),
+    ("vietnamfinance.vn", 0, "GỠ", "NOFOLLOW"),
+    ("theleader.vn", 0, "GỠ", "WRONG_TARGET"),
     ("markettimes.vn", 0, "LOẠI KHỎI DANH SÁCH", "NO_LINK"),
     ("keobong88.vn", 0, "GỠ", "TOPIC_TOXIC"),
-    ("diendandoanhnghiep.vn", 0, "GỠ & BÙ", "NOINDEX"),
+    ("diendandoanhnghiep.vn", 0, "GỠ", "NOINDEX"),
     ("vietnambiz.vn", 0, "LOẠI KHỎI DANH SÁCH", "NO_LINK"),
-    ("tapchicongthuong.vn", 0, "GỠ & BÙ", "HIDDEN"),
+    ("tapchicongthuong.vn", 0, "GỠ", "HIDDEN"),
     ("tintuctonghop24h.vn", 0, "GỠ", "TOPIC_OFF"),
-    ("tintuctonghop24h.vn", 1, "GỠ & BÙ", "TOPIC_OFF"),
+    ("tintuctonghop24h.vn", 1, "GỠ", "TOPIC_OFF"),
     ("baodautu.vn", 0, "GỠ", "OFF_PLAN"),
     ("cafef.vn", 0, "LOẠI KHỎI DANH SÁCH", "HTTP_4XX"),
     ("vneconomy.vn", 0, "LOẠI KHỎI DANH SÁCH", "NO_LINK"),
@@ -123,7 +124,7 @@ def test_demo_quantities(demo):
     assert stats["2"].shortage == 1 and stats["2"].to_remove == 1   # sai anchor -> go & bu
     assert stats["3"].shortage == 2
     assert stats["4"].shortage == 1 and stats["4"].to_remove == 2
-    assert stats["5"].surplus == 1 and stats["5"].trim == 0 and stats["5"].replace == 1
+    assert stats["5"].surplus == 0 and stats["5"].trim == 0 and stats["5"].to_remove == 1  # URL dich sai -> go
     assert stats["6"].surplus == 4 and stats["6"].trim == 4  # du 4 (>3) -> bo bot
     assert stats["7"].surplus == 2 and stats["7"].trim == 0  # du 2 -> chap nhan
     assert stats["8"].shortage == 2 and stats["8"].to_remove == 2
@@ -133,7 +134,8 @@ def test_trim_keeps_best_quality(demo):
     checks = demo[2]
     row6 = [c for c in checks if c.plan is not None and c.plan.stt == "6" and c.counts_as_delivered]
     kept = [c for c in row6 if c.action == "GIỮ"]
-    trimmed = [c for c in row6 if c.action == "BỎ BỚT (dư)"]
+    trimmed = [c for c in row6 if c.action == "GỠ"]
+    assert all("Dư link" in c.action_reason for c in trimmed)
     assert len(kept) == 2 and len(trimmed) == 4
     assert min(c.quality for c in kept) >= max(c.quality for c in trimmed)
 
@@ -162,17 +164,22 @@ def test_columns_follow_three_steps(demo):
     wrong = link_fields(_one(by_dom, "petrotimes.vn"))
     assert "Anchor không khớp" in wrong["planOk"]
     tgt = link_fields(_one(by_dom, "theleader.vn"))
-    assert tgt["planOk"] == "URL đích sai" and "esco-la-gi" in tgt["todo"]
+    assert tgt["planOk"] == "URL đích sai" and tgt["action"] == "GỠ"
 
 
-def test_partner_requests(demo):
-    from tlcheck.reconcile import partner_requests
-    reqs = partner_requests(demo[2], list(demo[3].values()))
-    kinds = [r.kind for r in reqs]
-    assert kinds.count("GỠ & BÙ") == 5 and kinds.count("BÙ LINK") == 2
-    assert "KIỂM TRA TAY" not in kinds and "GIỮ" not in kinds
-    topup = [r for r in reqs if r.kind == "BÙ LINK"]
-    assert all(r.target.startswith("https://techsouth.vn/") and r.anchor for r in topup)
+def test_partner_lists(demo):
+    from tlcheck.reconcile import removal_requests, topup_requests
+    checks, stats = demo[2], list(demo[3].values())
+    rem = removal_requests(checks)
+    kinds = {r.kind for r in rem}
+    assert kinds == {"GỠ", "LOẠI KHỎI DANH SÁCH"}
+    assert len([r for r in rem if r.kind == "GỠ"]) == sum(1 for c in checks if c.action == "GỠ")
+    assert all(r.reason for r in rem)
+    tops = topup_requests(stats)
+    by = {t.plan_stt: t for t in tops}
+    assert sum(t.qty for t in tops) == sum(s.shortage for s in stats) > 0
+    assert by["2"].keyword == "Lắp điện năng lượng mặt trời" and by["2"].before == "Bảng giá" and by["2"].qty == 1
+    assert all(t.target.startswith("https://techsouth.vn/") for t in tops)
 
 
 def test_reports_written(demo, tmp_path):
@@ -182,12 +189,17 @@ def test_reports_written(demo, tmp_path):
     x = write_excel(tmp_path / "r.xlsx", checks, list(stats.values()), sm, cfg)
     n = write_partner_excel(tmp_path / "p.xlsx", checks, list(stats.values()), cfg)
     wb = load_workbook(x)
-    assert wb.sheetnames == ["Tổng quan", "Chi tiết từng link", "Theo kế hoạch", "Yêu cầu đối tác"]
+    assert wb.sheetnames == ["Tổng quan", "Chi tiết từng link", "Theo kế hoạch", "1. Báo yêu cầu gỡ",
+                             "2. Textlink cần bù"]
     assert wb["Chi tiết từng link"].max_row == len(checks) + 1
     head = [c.value for c in wb["Theo kế hoạch"][1]]
     assert head[-7:] == ["Kế hoạch", "Thực tế", "Hợp lệ", "Gỡ", "Thiếu", "Dư", "Kết luận"]
-    pw = load_workbook(n)["Yêu cầu đối tác"]
-    assert [c.value for c in pw[4]][1:] == ["Loại yêu cầu", "Link báo", "Anchor", "URL đích", "Việc cần làm", "Lý do"]
+    pw = load_workbook(n)
+    assert pw.sheetnames == ["1. Báo yêu cầu gỡ", "2. Textlink cần bù"]
+    assert [c.value for c in pw["1. Báo yêu cầu gỡ"][4]] == ["STT", "Yêu cầu", "Link báo", "Anchor", "URL đích", "Lý do"]
+    top = [c.value for c in pw["2. Textlink cần bù"][4]]
+    assert top[:6] == ["STT", "Mô tả trước", "Từ khóa", "Mô tả sau", "Dofollow", "URL đích"]
+    assert top[6] == f"Số link: {sm.shortage_total}" and top[7] == "Ghi chú"
 
 
 def test_context_must_match_word_for_word():
@@ -231,3 +243,22 @@ def test_responsive_hidden_class_is_not_hidden_link():
     assert _hidden(soup.find(id="y"))[0] is False
     assert _hidden(soup.find(id="z"))[0] is True
 
+
+
+def test_recheck_only_refetches_selected(tmp_path, monkeypatch):
+    """Kiem tra lai: chi tai lai link duoc tick, link khac lay tu lan chay truoc."""
+    import worker
+    from tlcheck.demo import DemoFetcher
+    calls: list[str] = []
+    orig = DemoFetcher._get
+    monkeypatch.setattr(DemoFetcher, "_get", lambda self, url: (calls.append(url), orig(self, url))[1])
+    out = tmp_path / "mau"
+    first = worker.run_job({"id": "mau"}, out, demo=True)
+    n_first = len(calls)
+    calls.clear()
+    pick = "https://cafef.vn/dien-mat-troi-ap-mai-188240101.chn"
+    again = worker.run_job({"id": "mau"}, out, demo=True, recheck=[pick])
+    assert calls and all(u == pick for u in calls) and len(calls) < n_first
+    assert again["summary"] == first["summary"]
+    upd = json.loads((out / "job-update.json").read_text(encoding="utf-8"))
+    assert upd["recheck"]["status"] == "done" and upd["recheck"]["count"] == 1
