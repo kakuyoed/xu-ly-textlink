@@ -3,6 +3,11 @@
 Đọc **file kế hoạch** và **danh sách link đối tác gửi**, tự mở từng bài báo để kiểm tra rồi xuất
 báo cáo Excel + bản nháp nội dung gửi đối tác (gỡ / bù / sửa / bỏ bớt).
 
+> **Dùng cho cả tổ chức:** bản tiện ích Chrome nằm trong thư mục [`extension/`](extension/), gói cài sẵn ở
+> [`dist/kiem-tra-textlink-bao-v1.0.0.zip`](dist/kiem-tra-textlink-bao-v1.0.0.zip). Cách cài và dùng:
+> [`extension/HUONG-DAN-CAI-DAT.md`](extension/HUONG-DAN-CAI-DAT.md). Tiện ích chạy ngay trong trình duyệt,
+> không cần Python, cho kết quả trùng với bản Python (đối chiếu 453/453 link báo).
+
 ## 1. Cài đặt (một lần)
 
 Cần Python 3.10 trở lên.
