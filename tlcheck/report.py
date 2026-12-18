@@ -18,12 +18,11 @@ from .textnorm import clean_space
 ACTION_COLORS = {
     ACT_KEEP: ("#E3F4E1", "#1E6B2B"),
     ACT_REMOVE: ("#F8D7DA", "#8A1C25"),
-    ACT_DROP: ("#FFE0C2", "#8A4300"),
     ACT_MANUAL: ("#DCEBFA", "#17497A"),
     ACT_DUP: ("#E9ECEF", "#444C55"),
     ACT_TOPUP: ("#FFE0C2", "#8A4300"),
 }
-ACTION_ORDER = [ACT_REMOVE, ACT_DROP, ACT_MANUAL, ACT_DUP, ACT_KEEP]
+ACTION_ORDER = [ACT_REMOVE, ACT_MANUAL, ACT_DUP, ACT_KEEP]
 ISSUE_LABELS: dict[str, str] = {}
 
 PLACE_IN_ARTICLE = "Trong nội dung bài"
@@ -159,7 +158,7 @@ def rel_text(c: LinkCheck) -> str:
 def link_fields(c: LinkCheck) -> dict:
     """Mot dong bao cao chi tiet (dung chung cho Excel va giao dien web)."""
     fr, lk = c.fetch, c.link
-    stop = c.action in (ACT_DROP, ACT_MANUAL, ACT_DUP)
+    stop = c.gone or c.action in (ACT_MANUAL, ACT_DUP)
     new_url = fr.final_url if (fr is not None and fr.redirected_elsewhere and fr.status == 200) else ""
     has_link = ""
     if fr is not None and fr.status == 200 and not c.has("SOFT_404"):
@@ -171,7 +170,7 @@ def link_fields(c: LinkCheck) -> dict:
         "http": http_text(fr),
         "newUrl": new_url,
         "action": c.action,
-        "todo": c.action_detail if c.action != ACT_DROP else "",
+        "todo": "" if c.gone else c.action_detail,
         "hasLink": has_link,
         "placement": "" if stop else placement_text(c),
         "anchorFull": "" if stop or lk is None else clean_space(f"{lk.context_before} {lk.anchor} {lk.context_after}"),
@@ -201,12 +200,12 @@ LINK_COLUMNS = [
 PLAN_COLUMNS = [
     ("stt", "STT", 6, "num"), ("before", "Mô tả trước", 16, "text"), ("keyword", "Từ khóa", 30, "text"),
     ("after", "Mô tả sau", 16, "text"), ("target", "URL đích", 42, "url"), ("qty", "Kế hoạch", 9, "num"),
-    ("actual", "Thực tế", 9, "num"), ("valid", "Hợp lệ", 9, "num"), ("remove", "Gỡ", 7, "num"),
+    ("actual", "Thực tế", 9, "num"), ("valid", "Hợp lệ", 9, "num"), ("remove", "Xóa", 7, "num"),
     ("shortage", "Thiếu", 8, "num"), ("surplus", "Dư", 7, "num"), ("status", "Kết luận", 34, "state"),
 ]
 
 REMOVE_COLUMNS = [
-    ("n", "STT", 6, "num"), ("kind", "Yêu cầu", 18, "action"), ("article", "Link báo", 52, "url"),
+    ("n", "STT", 6, "num"), ("article", "Link báo", 52, "url"),
     ("anchor", "Anchor", 32, "text"), ("target", "URL đích", 44, "url"), ("reason", "Lý do", 64, "text"),
 ]
 
@@ -242,12 +241,14 @@ def conclusions(sm: Summary, stats: list[PlanStat]) -> list[str]:
            + (f", dư {sm.surplus_total} link" if sm.surplus_total else "") + "."]
     out.append(f"Giữ {sm.keep} link đạt yêu cầu.")
     if sm.remove:
-        out.append(f"{sm.remove} link phải gỡ (sai anchor/ngữ cảnh/URL đích, link đích lỗi, sai chủ đề, link ẩn, nofollow"
-                   + (f"; {sm.trim} link gỡ vì dư vượt ngưỡng +{sm.tolerance}/anchor" if sm.trim else "") + ").")
-    if sm.drop:
-        out.append(f"{sm.drop} bài loại khỏi danh sách (bài lỗi 4xx hoặc không có link về site).")
+        detail = [f"{sm.remove - sm.drop - sm.trim} link chưa đạt"] if sm.remove - sm.drop - sm.trim else []
+        if sm.drop:
+            detail.append(f"{sm.drop} bài lỗi 4xx hoặc không có link về site")
+        if sm.trim:
+            detail.append(f"{sm.trim} link dư vượt ngưỡng +{sm.tolerance}/anchor")
+        out.append(f"Xóa {sm.remove} link ({', '.join(detail)}).")
     if sm.shortage_total:
-        out.append(f"Cần bù {sm.shortage_total} link mới cho {sm.topup_rows} anchor (danh sách 2, cùng định dạng file kế hoạch).")
+        out.append(f"Cần bù {sm.shortage_total} link mới cho {sm.topup_rows} anchor (cùng định dạng file kế hoạch).")
     if sm.manual:
         out.append(f"{sm.manual} bài chưa kiểm tra được (lỗi 5xx hoặc không kết nối): nên kiểm tra lại trước khi gửi đối tác.")
     return out
@@ -277,8 +278,8 @@ def write_excel(path: str | Path, checks: list[LinkCheck], stats: list[PlanStat]
         sub += f" · Kế hoạch: {inputs.get('plan', '')} · Danh sách đối tác: {inputs.get('deployed', '')}"
     ws.write(1, 0, sub, book.f_sub)
     kpis = [("Link theo kế hoạch", sm.plan_total), ("Đối tác báo đã đi", sm.reported),
-            ("Đạt theo kế hoạch", sm.fulfilled), ("Giữ", sm.keep), ("Gỡ", sm.remove),
-            ("  trong đó gỡ vì dư", sm.trim), ("Loại khỏi danh sách", sm.drop),
+            ("Đạt theo kế hoạch", sm.fulfilled), ("Giữ", sm.keep), ("Xóa link", sm.remove),
+            ("  trong đó bài lỗi / không có link", sm.drop), ("  trong đó xóa vì dư", sm.trim),
             ("Kiểm tra lại", sm.manual), ("Cần bù", sm.shortage_total), ("Dư", sm.surplus_total)]
     ws.write(3, 0, "Chỉ số", book.f_h)
     ws.write(3, 1, "Số link", book.f_h)
@@ -290,10 +291,10 @@ def write_excel(path: str | Path, checks: list[LinkCheck], stats: list[PlanStat]
     for i, t in enumerate(conclusions(sm, stats), start=r + 1):
         ws.merge_range(i, 0, i, 2, "• " + t, book.f_note)
 
-    ws = book.wb.add_worksheet("Chi tiết từng link")
+    ws = book.wb.add_worksheet("Check textlink chi tiết")
     _write_table(book, ws, 0, LINK_COLUMNS, [link_fields(c) for c in checks])
 
-    ws = book.wb.add_worksheet("Theo kế hoạch")
+    ws = book.wb.add_worksheet("Đối chiếu kế hoạch")
     _write_table(book, ws, 0, PLAN_COLUMNS, [plan_fields(s) for s in stats], freeze_cols=3)
 
     _partner_sheets(book, checks, stats, cfg, titled=False)
@@ -301,8 +302,8 @@ def write_excel(path: str | Path, checks: list[LinkCheck], stats: list[PlanStat]
     return path
 
 
-SHEET_REMOVE = "1. Báo yêu cầu gỡ"
-SHEET_TOPUP = "2. Textlink cần bù"
+SHEET_REMOVE = "Link báo cần xóa"
+SHEET_TOPUP = "Textlink cần bù"
 
 
 def _partner_sheets(book: _Book, checks: list[LinkCheck], stats: list[PlanStat], cfg: Config,
@@ -311,14 +312,14 @@ def _partner_sheets(book: _Book, checks: list[LinkCheck], stats: list[PlanStat],
     rem = removal_fields(removal_requests(checks))
     ws = book.wb.add_worksheet(SHEET_REMOVE)
     if titled:
-        ws.write(0, 0, f"Danh sách báo yêu cầu gỡ – {cfg.target_domain}", book.f_title)
-        ws.write(1, 0, f"Ngày rà soát: {datetime.now():%d/%m/%Y} · GỠ: gỡ link khỏi bài · "
-                       "LOẠI KHỎI DANH SÁCH: bài lỗi / không có link, không tính vào số link đã đi", book.f_sub)
+        ws.write(0, 0, f"Link báo cần xóa – {cfg.target_domain}", book.f_title)
+        ws.write(1, 0, f"Ngày rà soát: {datetime.now():%d/%m/%Y} · Xóa link khỏi bài, hoặc bỏ bài khỏi danh sách "
+                       "nếu bài lỗi / không có link (xem cột Lý do)", book.f_sub)
     _write_table(book, ws, top, REMOVE_COLUMNS, rem, freeze_cols=3)
     top_rows = topup_fields(topup_requests(stats))
     ws = book.wb.add_worksheet(SHEET_TOPUP)
     if titled:
-        ws.write(0, 0, f"Danh sách textlink cần bù (triển khai gói mới) – {cfg.target_domain}", book.f_title)
+        ws.write(0, 0, f"Textlink cần bù (triển khai gói mới) – {cfg.target_domain}", book.f_title)
         ws.write(1, 0, f"Ngày rà soát: {datetime.now():%d/%m/%Y} · Cùng định dạng file kế hoạch", book.f_sub)
     _write_table(book, ws, top, topup_columns(sum(r["qty"] for r in top_rows)), top_rows, freeze_cols=3)
 

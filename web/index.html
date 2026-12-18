@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kiểm tra textlink báo</title>
-<meta name="claude:search" content="Công cụ rà soát textlink báo so với kế hoạch SEO. Người dùng tải lên hoặc dán file kế hoạch và danh sách link đối tác đã đi, gửi kiểm tra, rồi xem kết quả từng link: mã HTTP, index, anchor, URL đích, vị trí đặt, chủ đề, điểm chất lượng và đề xuất giữ, sửa, gỡ, bù, bỏ bớt. Giao diện dạng bảng điều khiển có danh sách các lượt kiểm tra, bộ lọc, bảng đối chiếu kế hoạch và nội dung gửi đối tác. Còn gọi là textlink checker, backlink audit, nghiệm thu booking báo.">
+<meta name="claude:search" content="Công cụ rà soát textlink báo so với kế hoạch SEO. Người dùng tải lên hoặc dán file kế hoạch và danh sách link đối tác đã đi, gửi kiểm tra, rồi xem kết quả từng link: mã HTTP, index, anchor, URL đích, vị trí đặt, chủ đề, đề xuất giữ, xóa link, kiểm tra lại. Giao diện có danh sách các lượt kiểm tra, bảng check textlink chi tiết, đối chiếu kế hoạch, danh sách link báo cần xóa và textlink cần bù gửi đối tác. Còn gọi là textlink checker, backlink audit, nghiệm thu booking báo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -402,11 +402,11 @@ const S = {db: null, user: null, comments: null, downloads: null, uid: null, can
   claude: "off", sel: {}, resKey: {}};
 
 const ACT = {
-  "GIỮ": {cls: "good", seg: "seg-good"}, "GỠ": {cls: "bad", seg: "seg-bad"},
-  "LOẠI KHỎI DANH SÁCH": {cls: "orange", seg: "seg-orange"}, "KIỂM TRA LẠI": {cls: "info", seg: "seg-info"},
+  "GIỮ": {cls: "good", seg: "seg-good"}, "XÓA LINK": {cls: "bad", seg: "seg-bad"}, "KIỂM TRA LẠI": {cls: "info", seg: "seg-info"},
   "BỎ DÒNG TRÙNG": {cls: "", seg: "seg-mute"}, "BÙ": {cls: "violet", seg: "seg-violet"},
 };
-const ACT_ORDER = ["GỠ", "LOẠI KHỎI DANH SÁCH", "KIỂM TRA LẠI", "BỎ DÒNG TRÙNG", "GIỮ"];
+const ACT_ORDER = ["XÓA LINK", "KIỂM TRA LẠI", "BỎ DÒNG TRÙNG", "GIỮ"];
+const LEGACY_ACT = {"KIỂM TRA TAY": "KIỂM TRA LẠI", "GỠ": "XÓA LINK", "LOẠI KHỎI DANH SÁCH": "XÓA LINK"};
 const STATUS = {
   queued: {text: "Chờ chạy", cls: "info"}, running: {text: "Đang chạy", cls: "warn"},
   done: {text: "Xong", cls: "good"}, error: {text: "Lỗi", cls: "bad"},
@@ -537,7 +537,7 @@ function viewNew(){
   setTimeout(() => refreshTopics(true), 0);
   return [
     el("div", {class: "page-head"}, el("div", null, el("h2", null, "Lượt kiểm tra mới"),
-      el("p", null, "Đưa vào kế hoạch đã gửi đối tác và danh sách link đối tác báo đã đi. Công cụ mở từng bài báo, tìm mọi link về domain kiểm tra và đề xuất giữ, gỡ, bù, thay link đích hoặc loại khỏi danh sách."))),
+      el("p", null, "Đưa vào kế hoạch đã gửi đối tác và danh sách link đối tác báo đã đi. Công cụ mở từng bài báo, tìm mọi link về domain kiểm tra và đề xuất giữ hoặc xóa link, rồi lập danh sách link báo cần xóa và textlink cần bù."))),
     blocked ? el("div", {class: "banner warn"}, el("div", {class: "grow"}, blocked)) : null,
     el("div", {class: "card card-pad"}, el("div", {class: "form-grid"},
       el("div", {class: "field"}, el("label", {for: "job-name"}, "Tên lượt kiểm tra"),
@@ -621,7 +621,8 @@ async function ensureResults(id){
     for (const d of snap.docs){ const x = d.data(); if (!x) continue; if (d.id === "meta") meta = x; else if (Array.isArray(x.checks)) chunks.push(x); }
     chunks.sort((a, b) => (a.idx || 0) - (b.idx || 0));
     const checks = chunks.flatMap(c => c.checks);
-    checks.forEach(c => { if (c.action === "KIỂM TRA TAY") c.action = "KIỂM TRA LẠI"; });   // ket qua cu
+    checks.forEach(c => { if (LEGACY_ACT[c.action]) c.action = LEGACY_ACT[c.action]; });   // ket qua cu
+    if (meta && meta.removals) meta.removals.forEach(r => { if (LEGACY_ACT[r.kind]) r.kind = LEGACY_ACT[r.kind]; });
     S.results[id] = {checks, meta: meta || {planStats: []}};
   } catch { S.results[id] = {error: true}; }
   S.loadingResults[id] = false;
@@ -700,7 +701,7 @@ function recheckBanner(job, res){
       rc.stillManual ? `${rc.stillManual} bài vẫn chưa kiểm tra được.` : ""));
   }
   if (manual) parts.push(el("div", null, el("strong", null, `${manual} bài chưa kiểm tra được`),
-    " (lỗi 5xx hoặc không kết nối). Chúng đã được tick sẵn ở bảng “Chi tiết từng link”: bấm “Kiểm tra lại” trước khi gửi đối tác. Nếu các bài này vẫn lỗi, số link cần bù có thể tăng."));
+    " (lỗi 5xx hoặc không kết nối). Chúng đã được tick sẵn ở bảng “Check textlink chi tiết”: bấm “Kiểm tra lại” trước khi gửi đối tác. Nếu các bài này vẫn lỗi, số link cần bù có thể tăng."));
   if (!parts.length) return null;
   return el("div", {class: "banner " + (manual ? "warn" : "info")}, el("div", {class: "grow"}, ...parts),
     manual && S.db && S.canWrite !== false ? el("button", {class: "btn primary", type: "button", onclick: e => {
@@ -731,12 +732,12 @@ async function submitRecheck(job, urls, btn){
 }
 function tabsBlock(job, res){
   const nRem = (res.meta.removals || []).length, tops = res.meta.topups || [], nTop = tops.reduce((a, t) => a + (t.qty || 0), 0);
-  const tabs = [["links", "Chi tiết từng link"], ["plan", "Theo kế hoạch"],
-    ["remove", "1. Báo yêu cầu gỡ" + (nRem ? " (" + nRem + ")" : "")], ["topup", "2. Textlink cần bù" + (nTop ? " (" + nTop + ")" : "")]];
+  const tabs = [["links", "Check textlink chi tiết"], ["plan", "Đối chiếu kế hoạch"],
+    ["remove", "Link báo cần xóa" + (nRem ? " (" + nRem + ")" : "")], ["topup", "Textlink cần bù" + (nTop ? " (" + nTop + ")" : "")]];
   if (!tabs.some(t => t[0] === S.tab)) S.tab = "links";
   const body = el("div", {style: "display:flex;flex-direction:column;gap:12px"});
   const draw = () => body.replaceChildren(...(S.tab === "links" ? tabLinks(job, res, draw) : S.tab === "plan" ? tabPlan(res)
-    : S.tab === "remove" ? tabRemove(job, res, draw) : tabTopup(job, res)).filter(Boolean));
+    : S.tab === "remove" ? tabRemove(job, res) : tabTopup(job, res)).filter(Boolean));
   const bar = el("div", {class: "tabs", role: "tablist"}, tabs.map(([k, label]) => el("button", {class: "tab", type: "button", role: "tab", "aria-selected": S.tab === k ? "true" : "false",
     onclick: e => { S.tab = k; S.filter = "ALL"; S.q = ""; bar.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", "false")); e.currentTarget.setAttribute("aria-selected", "true"); draw(); }}, label)));
   draw();
@@ -805,7 +806,10 @@ function tabLinks(job, res, redraw){
       counts["KIỂM TRA LẠI"] ? el("button", {class: "btn ghost", type: "button", disabled: canAsk ? null : true, onclick: () => {
         res.checks.filter(c => c.action === "KIỂM TRA LẠI").forEach(c => sel.add(c.url)); redraw(); }}, "Chọn các bài KIỂM TRA LẠI") : null,
       sel.size ? el("button", {class: "btn ghost", type: "button", onclick: () => { sel.clear(); redraw(); }}, "Bỏ chọn") : null,
-      el("span", {class: "hint"}, job.sample ? "Lượt mẫu không chạy lại được." : "Tick link báo cần kiểm tra lại (vd. bài lỗi 5xx), Claude sẽ chỉ tải lại các bài này rồi cập nhật hai danh sách gửi đối tác.")),
+      el("button", {class: "btn", type: "button", style: "margin-left:auto", onclick: () => copyRows([LINK_COLS.filter(x => x[0] !== "pick").map(x => x[1]),
+        ...list.map(c => LINK_COLS.filter(x => x[0] !== "pick").map(([k]) => k === "planOk" && c.planOk && c.planStt ? c.planOk + " (dòng KH " + c.planStt + ")" : c[k]))], "link")},
+        "Sao chép bảng (" + list.length + " dòng)"),
+      el("span", {class: "hint"}, job.sample ? "Lượt mẫu không chạy lại được." : "Tick link báo cần kiểm tra lại (vd. bài lỗi 5xx), Claude sẽ chỉ tải lại các bài này rồi cập nhật danh sách gửi đối tác.")),
     el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null, LINK_COLS.map(([k, label, cls]) =>
       el("th", {class: cls.replace(/\b(pre|num)\b/g, "")}, k === "pick" ? allBox : label)))), tbody)),
     el("p", {class: "hint", style: "margin:0"}, `Hiển thị ${list.length}/${res.checks.length} link, đủ 16 cột như file Excel. Kéo ngang bảng để xem các cột bên phải; cột chọn, STT và Link báo luôn giữ cố định.`),
@@ -813,12 +817,12 @@ function tabLinks(job, res, redraw){
 }
 function tabPlan(res){
   const rows = res.meta.planStats || [];
-  const cls = s => /^Thiếu/.test(s) ? "bad" : /– gỡ/.test(s) ? "violet" : /^Dư|kiểm tra lại/.test(s) ? "warn" : "good";
+  const cls = s => /^Thiếu/.test(s) ? "bad" : /– xóa/.test(s) ? "violet" : /^Dư|kiểm tra lại/.test(s) ? "warn" : "good";
   const n = (v, bad) => el("td", {class: "num c"}, v ? el("b", {style: bad ? "color:var(--" + bad + ")" : null}, String(v)) : el("span", {class: "sub"}, "0"));
   const sub = v => v ? v : el("span", {class: "sub"}, "—");
   return [el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null,
       el("th", {class: "c"}, "STT"), el("th", null, "Mô tả trước"), el("th", null, "Từ khóa"), el("th", null, "Mô tả sau"), el("th", null, "URL đích"),
-      el("th", {class: "c"}, "Kế hoạch"), el("th", {class: "c"}, "Thực tế"), el("th", {class: "c"}, "Hợp lệ"), el("th", {class: "c"}, "Gỡ"), el("th", {class: "c"}, "Thiếu"), el("th", {class: "c"}, "Dư"), el("th", null, "Kết luận"))),
+      el("th", {class: "c"}, "Kế hoạch"), el("th", {class: "c"}, "Thực tế"), el("th", {class: "c"}, "Hợp lệ"), el("th", {class: "c"}, "Xóa"), el("th", {class: "c"}, "Thiếu"), el("th", {class: "c"}, "Dư"), el("th", null, "Kết luận"))),
     el("tbody", null, rows.map(r => el("tr", null,
       el("td", {class: "num c"}, String(r.stt)), el("td", {class: "w-sm"}, sub(r.before)), el("td", {class: "w-mid"}, el("b", null, r.keyword)), el("td", {class: "w-sm"}, sub(r.after)),
       el("td", {class: "w-mid"}, safeLink(r.target, hostOf(r.target) + pathOf(r.target), "mono")),
@@ -827,8 +831,14 @@ function tabPlan(res){
       el("td", {class: "w-mid"}, el("span", {class: "pill " + cls(r.status)}, r.status))))))),
     el("p", {class: "hint", style: "margin:0"}, "Thực tế: số link đối tác đã đi cho anchor này. Hợp lệ: số link được giữ. Thiếu = Kế hoạch − Hợp lệ (đối tác cần bù). Dư vượt ngưỡng thì đề nghị bỏ bớt.")];
 }
-const REM_HEAD = ["STT", "Yêu cầu", "Link báo", "Anchor", "URL đích", "Lý do"];
-const remRow = r => [r.n, r.kind, r.article, r.anchor, r.target, r.reason];
+const REM_HEAD = ["STT", "Link báo", "Anchor", "URL đích", "Lý do"];
+const remRow = r => [r.n, r.article, r.anchor, r.target, r.reason];
+/* Bang dang TSV de dan vao Excel / Google Sheets: o co xuong dong / tab / ngoac kep thi boc trong ngoac kep. */
+const toTsv = rows => rows.map(r => r.map(v => { const t = String(v ?? ""); return /[\t\r\n"]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join("\t")).join("\n");
+async function copyRows(rows, what){
+  try { await navigator.clipboard.writeText(toTsv(rows)); toast(`Đã sao chép ${rows.length - 1} dòng ${what}, dán thẳng vào Excel hoặc Google Sheets.`); }
+  catch { toast("Trình duyệt không cho sao chép, hãy dùng nút tải Excel."); }
+}
 const topHead = tops => ["STT", "Mô tả trước", "Từ khóa", "Mô tả sau", "Dofollow", "URL đích", "Số link: " + tops.reduce((a, t) => a + (t.qty || 0), 0), "Ghi chú"];
 const topRow = t => [t.n, t.before, t.keyword, t.after, t.dofollow, t.target, t.qty, t.note];
 const urlCell = u => /^https?:/i.test(u || "") ? safeLink(u, hostOf(u) + pathOf(u), "mono") : textOrDash(u);
@@ -836,28 +846,22 @@ function partnerTools(job, res, which){
   const rows = which === "remove" ? [REM_HEAD, ...(res.meta.removals || []).map(remRow)] : [topHead(res.meta.topups || []), ...(res.meta.topups || []).map(topRow)];
   const manual = res.checks.filter(c => c.action === "KIỂM TRA LẠI").length;
   return [
-    manual ? el("div", {class: "banner warn"}, el("div", {class: "grow"}, `Còn ${manual} bài chưa kiểm tra được. Nên kiểm tra lại các bài này (tab “Chi tiết từng link”) rồi mới gửi, để hai danh sách đầy đủ và chính xác.`)) : null,
+    manual ? el("div", {class: "banner warn"}, el("div", {class: "grow"}, `Còn ${manual} bài chưa kiểm tra được. Nên kiểm tra lại các bài này (tab “Check textlink chi tiết”) rồi mới gửi đối tác, để danh sách đầy đủ và chính xác.`)) : null,
     el("div", {class: "toolbar"},
       S.downloads ? el("button", {class: "btn primary", type: "button", onclick: e => downloadPartner(job, res, e.currentTarget)}, "Tải file Excel gửi đối tác (2 danh sách)") : null,
-      el("button", {class: "btn", type: "button", onclick: async () => {
-        const tsv = rows.map(r => r.map(v => String(v ?? "").replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n");
-        try { await navigator.clipboard.writeText(tsv); toast("Đã sao chép bảng, dán thẳng vào Excel hoặc Google Sheets."); } catch { toast("Trình duyệt không cho sao chép, hãy dùng nút tải Excel."); } }}, "Sao chép bảng này")),
+      el("button", {class: "btn", type: "button", onclick: () => copyRows(rows, which === "remove" ? "link báo cần xóa" : "textlink cần bù")}, "Sao chép bảng này")),
   ];
 }
-function tabRemove(job, res, redraw){
+function tabRemove(job, res){
   const reqs = res.meta.removals;
   if (!reqs) return [el("div", {class: "card empty"}, "Lượt này chạy bằng phiên bản cũ nên chưa có danh sách này. Hãy kiểm tra lại hoặc tạo lượt mới.")];
-  if (!reqs.length) return [...partnerTools(job, res, "remove"), el("div", {class: "card empty"}, "Không có bài nào cần gỡ.")];
-  const counts = {}; reqs.forEach(r => counts[r.kind] = (counts[r.kind] || 0) + 1);
-  const list = reqs.filter(r => S.filter === "ALL" || r.kind === S.filter);
-  const chip = (k, label, n) => el("button", {class: "chip", type: "button", "aria-pressed": S.filter === k ? "true" : "false", onclick: () => { S.filter = k; redraw(); }}, label, el("b", {class: "num"}, String(n)));
+  if (!reqs.length) return [...partnerTools(job, res, "remove"), el("div", {class: "card empty"}, "Không có link báo nào cần xóa.")];
   return [
     ...partnerTools(job, res, "remove"),
-    el("div", {class: "toolbar"}, chip("ALL", "Tất cả", reqs.length), ["GỠ", "LOẠI KHỎI DANH SÁCH"].filter(k => counts[k]).map(k => chip(k, k, counts[k])),
-      el("span", {class: "hint"}, "GỠ: gỡ link khỏi bài. LOẠI KHỎI DANH SÁCH: bài lỗi hoặc không có link, không tính vào số link đã đi.")),
+    el("p", {class: "hint", style: "margin:0"}, "Gồm link chưa đạt cần xóa khỏi bài và bài lỗi / không có link không được tính vào số link đã đi. Cột Lý do ghi rõ từng trường hợp."),
     el("div", {class: "table-wrap tall"}, el("table", {class: "wide"}, el("thead", null, el("tr", null, REM_HEAD.map((h, i) => el("th", {class: i === 0 ? "c" : null}, h)))),
-      el("tbody", null, list.map(r => el("tr", {class: "row s-" + ((ACT[r.kind] || {}).cls || "mute")},
-        el("td", {class: "num c"}, String(r.n)), el("td", {class: "nowrap"}, actPill(r.kind)), el("td", {class: "w-url"}, urlCell(r.article)),
+      el("tbody", null, reqs.map(r => el("tr", {class: "row s-bad"},
+        el("td", {class: "num c"}, String(r.n)), el("td", {class: "w-url"}, urlCell(r.article)),
         el("td", {class: "w-mid"}, textOrDash(r.anchor)), el("td", {class: "w-mid"}, urlCell(r.target)), el("td", {class: "w-long pre"}, textOrDash(r.reason))))))),
   ];
 }
@@ -882,15 +886,15 @@ async function downloadPartner(job, res, btn){
     const dom = job.targetDomain || (job.config && job.config.targetDomain) || "";
     const day = new Date().toLocaleDateString("vi-VN");
     const rem = res.meta.removals || [], tops = res.meta.topups || [];
-    const ws1 = XLSX.utils.aoa_to_sheet([["Danh sách báo yêu cầu gỡ" + (dom ? " – " + dom : "")],
-      ["Ngày rà soát: " + day + " · GỠ: gỡ link khỏi bài · LOẠI KHỎI DANH SÁCH: bài lỗi / không có link, không tính vào số link đã đi"], [], REM_HEAD, ...rem.map(remRow)]);
-    ws1["!cols"] = [6, 18, 52, 32, 44, 64].map(wch => ({wch}));
-    if (rem.length) ws1["!autofilter"] = {ref: "A4:F" + (4 + rem.length)};
-    const ws2 = XLSX.utils.aoa_to_sheet([["Danh sách textlink cần bù (triển khai gói mới)" + (dom ? " – " + dom : "")],
+    const ws1 = XLSX.utils.aoa_to_sheet([["Link báo cần xóa" + (dom ? " – " + dom : "")],
+      ["Ngày rà soát: " + day + " · Xóa link khỏi bài, hoặc bỏ bài khỏi danh sách nếu bài lỗi / không có link (xem cột Lý do)"], [], REM_HEAD, ...rem.map(remRow)]);
+    ws1["!cols"] = [6, 52, 32, 44, 64].map(wch => ({wch}));
+    if (rem.length) ws1["!autofilter"] = {ref: "A4:E" + (4 + rem.length)};
+    const ws2 = XLSX.utils.aoa_to_sheet([["Textlink cần bù (triển khai gói mới)" + (dom ? " – " + dom : "")],
       ["Ngày rà soát: " + day + " · Cùng định dạng file kế hoạch"], [], topHead(tops), ...tops.map(topRow)]);
     ws2["!cols"] = [6, 18, 34, 18, 10, 50, 11, 52].map(wch => ({wch}));
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws1, "1. Báo yêu cầu gỡ"); XLSX.utils.book_append_sheet(wb, ws2, "2. Textlink cần bù");
+    XLSX.utils.book_append_sheet(wb, ws1, "Link báo cần xóa"); XLSX.utils.book_append_sheet(wb, ws2, "Textlink cần bù");
     const data = XLSX.write(wb, {bookType: "xlsx", type: "array"});
     const slug = stripAccents(job.name || "doi-tac").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "doi-tac";
     await S.downloads.save({filename: "gui-doi-tac-" + slug + ".xlsx", data: new Blob([data], {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})});

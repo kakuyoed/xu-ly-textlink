@@ -14,10 +14,12 @@ from .scope import SC_SITEWIDE
 from .textnorm import clean_space, url_key
 
 # Doi tac khong sua duoc goi textlink da dat (khong doi anchor / URL dich tren cung mot ID),
-# nen chi con 3 huong: link dat thi GIU, link chua dat thi GO, anchor thieu thi BU bang goi moi.
+# nen chi con 3 huong: link dat thi GIU, link chua dat thi XOA, anchor thieu thi BU bang goi moi.
 ACT_KEEP = "GIỮ"
-ACT_REMOVE = "GỠ"
-ACT_DROP = "LOẠI KHỎI DANH SÁCH"
+# Go link khoi bai va loai bai loi / khong co link deu gop chung thanh XOA LINK;
+# phan biet bang cot Ly do (c.gone = bai 4xx hoac khong co link).
+ACT_REMOVE = "XÓA LINK"
+ACT_DROP = ACT_REMOVE
 ACT_MANUAL = "KIỂM TRA LẠI"
 ACT_DUP = "BỎ DÒNG TRÙNG"
 ACT_TOPUP = "BÙ"
@@ -183,14 +185,14 @@ def reconcile(checks: list[LinkCheck], plan: list[PlanRow], cfg: Config
             else:
                 c.action, c.action_detail = ACT_KEEP, ""
         st.kept = st.valid - st.trim
-        st.to_remove = len(removes) + st.trim
+        st.to_remove = len(removes) + st.trim + st.dropped    # moi link "XOA LINK" cua anchor nay
         st.shortage = max(0, p.qty - st.kept - st.unverified)
         _topup_target(st)
 
         if st.shortage:
             parts = [f"Thiếu {st.shortage} – cần bù {st.shortage}"]
         elif st.trim:
-            parts = [f"Dư {st.surplus} – gỡ {st.trim}"]
+            parts = [f"Dư {st.surplus} – xóa {st.trim}"]
         elif st.surplus:
             parts = [f"Dư {st.surplus} – chấp nhận"]
         else:
@@ -206,7 +208,7 @@ def reconcile(checks: list[LinkCheck], plan: list[PlanRow], cfg: Config
             c.action_detail = f"Trùng với STT {c.duplicate_of}, chỉ tính 1 lần"
         elif c.gone:
             c.action = ACT_DROP
-            c.action_detail = "Không tính vào số link đã đi"
+            c.action_detail = ""
             c.action_reason = _reasons(c, SEV_GONE)
         elif c.manual:
             c.action = ACT_MANUAL
@@ -229,7 +231,7 @@ def reconcile(checks: list[LinkCheck], plan: list[PlanRow], cfg: Config
     sm.keep = sum(1 for c in checks if c.action == ACT_KEEP)
     sm.remove = sum(1 for c in checks if c.action == ACT_REMOVE)
     sm.trim = sum(s.trim for s in stats)
-    sm.drop = sum(1 for c in checks if c.action == ACT_DROP)
+    sm.drop = sum(1 for c in checks if c.gone and not c.duplicate_of)    # trong remove: bai loi / khong co link
     sm.manual = sum(1 for c in checks if c.action == ACT_MANUAL)
     sm.off_plan = sum(1 for c in checks if c.plan is None and c.link is not None and not c.duplicate_of)
     sm.duplicates = sum(1 for c in checks if c.duplicate_of)
@@ -240,21 +242,21 @@ def reconcile(checks: list[LinkCheck], plan: list[PlanRow], cfg: Config
 
 
 def removal_requests(checks: list[LinkCheck]) -> list[RemoveRequest]:
-    """Danh sach 1 gui doi tac: bai can go link (GO) va bai khong tinh nghiem thu (LOAI)."""
+    """Danh sach 1 gui doi tac: link bao can xoa (link chua dat, bai loi, bai khong co link)."""
     out: list[RemoveRequest] = []
     for c in checks:
-        if c.action == ACT_REMOVE and c.link is not None:
-            reason = c.action_reason
-            fr = c.fetch
-            if fr is not None and fr.redirected_elsewhere and fr.status == 200:
-                reason += f" (bài đã chuyển sang {fr.final_url})"
-            out.append(RemoveRequest(ACT_REMOVE, c.row.article_url, c.link.anchor, c.link.target_url,
-                                     reason, c.row.stt))
-        elif c.action == ACT_DROP:
-            out.append(RemoveRequest(ACT_DROP, c.row.article_url, c.row.anchor_hint,
+        if c.action != ACT_REMOVE:
+            continue
+        if c.gone or c.link is None:
+            out.append(RemoveRequest(ACT_REMOVE, c.row.article_url, c.row.anchor_hint,
                                      c.row.target_url_hint or (c.plan.target_url if c.plan is not None else ""),
                                      c.action_reason, c.row.stt))
-    out.sort(key=lambda r: 0 if r.kind == ACT_REMOVE else 1)
+            continue
+        reason = c.action_reason
+        fr = c.fetch
+        if fr is not None and fr.redirected_elsewhere and fr.status == 200:
+            reason += f" (bài đã chuyển sang {fr.final_url})"
+        out.append(RemoveRequest(ACT_REMOVE, c.row.article_url, c.link.anchor, c.link.target_url, reason, c.row.stt))
     return out
 
 

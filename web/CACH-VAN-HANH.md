@@ -10,7 +10,7 @@ nên việc tải bài và chấm điểm do `worker.py` chạy trong một phi�
 | `jobs/<id>` | trang (khi gửi, khi yêu cầu kiểm tra lại), worker (khi xong) | tên, trạng thái queued/running/done/error, cấu hình, tóm tắt, kết luận, `recheck` |
 | `jobs/<id>/input/plan-NNN`, `deployed-NNN` | trang | `{kind, idx, rows}`, tối đa 150 dòng mỗi document |
 | `jobs/<id>/results/cNNN` | worker | `{idx, checks:[...]}`, 40 link mỗi document |
-| `jobs/<id>/results/meta` | worker | planStats, removals (danh sách 1: báo yêu cầu gỡ), topups (danh sách 2: textlink cần bù), targetDomain |
+| `jobs/<id>/results/meta` | worker | planStats, removals (danh sách 1: link báo cần xóa), topups (danh sách 2: textlink cần bù), targetDomain |
 | `jobs/<id>/files/xNN` | worker | file Excel dạng base64, chia nhỏ |
 
 ## Claude chạy một lượt

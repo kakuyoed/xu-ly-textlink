@@ -98,12 +98,12 @@ def main() -> int:
 
     expect = {
         "/bai-ok.html": "GIỮ",
-        "/bai-js.html": "GIỮ" if render else "LOẠI KHỎI DANH SÁCH",
-        "/bai-noindex.html": "GỠ",
-        "/cu.html": "LOẠI KHỎI DANH SÁCH",
-        "/vong-1": "LOẠI KHỎI DANH SÁCH",
-        "/khong-ton-tai.html": "LOẠI KHỎI DANH SÁCH",
-        "/cam/bai.html": "GỠ",
+        "/bai-js.html": "GIỮ" if render else "XÓA LINK",
+        "/bai-noindex.html": "XÓA LINK",
+        "/cu.html": "XÓA LINK",
+        "/vong-1": "XÓA LINK",
+        "/khong-ton-tai.html": "XÓA LINK",
+        "/cam/bai.html": "XÓA LINK",
     }
     bad = [(p, got[p][0], want) for p, want in expect.items() if not got[p][0].startswith(want)]
     assert "NOINDEX" in got["/bai-noindex.html"][1] and "NOINDEX" in got["/cam/bai.html"][1]

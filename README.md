@@ -60,25 +60,24 @@ Tùy chọn hay dùng:
 
 | Mã | Xử lý |
 |---|---|
-| 4xx (kể cả soft 404, redirect lòng vòng) | Dừng, đề xuất **LOẠI KHỎI DANH SÁCH**, các cột sau để trống |
+| 4xx (kể cả soft 404, redirect lòng vòng) | Dừng, đề xuất **XÓA LINK**, các cột sau để trống |
 | 5xx / không kết nối được | Dừng, đề xuất **KIỂM TRA LẠI**, các cột sau để trống |
 | 301 sang bài khác | Ghi link báo mới vào cột "Link báo mới", rồi kiểm tra chi tiết như 200 |
 | 200 | Kiểm tra chi tiết |
 
-**Bước 2 – Có link về domain kiểm tra không?** Tìm mọi thẻ `<a>` trỏ về domain đã nhập (không chỉ link đối tác báo). Không có thì **LOẠI KHỎI DANH SÁCH**.
+**Bước 2 – Có link về domain kiểm tra không?** Tìm mọi thẻ `<a>` trỏ về domain đã nhập (không chỉ link đối tác báo). Không có thì **XÓA LINK** (không tính vào số link đã đi).
 
 **Bước 3 – Kiểm tra chi tiết**: vị trí đặt link (Sidebar / Khối chuyên mục, tin liên quan / Khối quảng cáo, textlink / Footer / Trong nội dung bài / Ngoài bài), anchor thực tế kèm mô tả trước – sau, anchor gắn link, URL đích, đúng kế hoạch hay không (anchor, URL đích, ngữ cảnh phải khớp 100%), trạng thái link đích (nếu bật "Bấm thử từng link đích"), rel, nhận định chủ đề (Khớp chủ đề / Không liên quan), vấn đề phát hiện.
 
 ## 5. Quy tắc ra đề xuất
 
 Đối tác không sửa được gói textlink đã đặt (không đổi anchor hay URL đích trên cùng một ID), nên chỉ có ba hướng:
-link đạt thì **giữ**, link chưa đạt thì **gỡ**, anchor còn thiếu thì **bù** bằng gói mới.
+link đạt thì **giữ**, link chưa đạt thì **xóa**, anchor còn thiếu thì **bù** bằng gói mới.
 
 | Đề xuất | Khi nào |
 |---|---|
 | GIỮ | Link đạt |
-| GỠ | Sai anchor, sai ngữ cảnh, URL đích sai, đi qua trang trung gian, link đích không trả 200, không liên quan chủ đề, link ẩn, nofollow, noindex, ngoài kế hoạch; hoặc anchor dư **hơn 3** link (gỡ link chất lượng thấp nhất) |
-| LOẠI KHỎI DANH SÁCH | Bài lỗi 4xx hoặc không có link về domain kiểm tra: không tính vào số link đã đi |
+| XÓA LINK | Sai anchor, sai ngữ cảnh, URL đích sai, đi qua trang trung gian, link đích không trả 200, không liên quan chủ đề, link ẩn, nofollow, noindex, ngoài kế hoạch; anchor dư **hơn 3** link (xóa link chất lượng thấp nhất); bài lỗi 4xx hoặc không có link về domain kiểm tra (không tính vào số link đã đi). Cột Lý do ghi rõ từng trường hợp |
 | KIỂM TRA LẠI | Bài lỗi 5xx hoặc không kết nối được: tick chọn và bấm "Kiểm tra lại" trên trang |
 | BỎ DÒNG TRÙNG | Đối tác báo cùng một bài hai lần |
 
@@ -87,13 +86,15 @@ Số cần bù của mỗi anchor = Kế hoạch − số link giữ − số b�
 
 **Gửi đối tác hai danh sách riêng** (một file Excel, hai sheet):
 
-1. **Báo yêu cầu gỡ**: STT, Yêu cầu (GỠ / LOẠI KHỎI DANH SÁCH), Link báo, Anchor, URL đích, Lý do.
+1. **Link báo cần xóa**: STT, Link báo, Anchor, URL đích, Lý do.
 2. **Textlink cần bù**: cùng định dạng file kế hoạch (STT, Mô tả trước, Từ khóa, Mô tả sau, Dofollow, URL đích, Số link) và cột Ghi chú. Nếu URL đích kế hoạch đang chuyển hướng, dòng bù dùng URL mới; nếu URL đó lỗi, Ghi chú nhắc chọn URL khác.
 
 **Kiểm tra lại**: trên trang, tick các link báo cần kiểm tra lại (các bài KIỂM TRA LẠI được tick sẵn) rồi bấm "Kiểm tra lại".
 Claude chỉ tải lại các bài đó, các bài khác giữ kết quả cũ, rồi cập nhật hai danh sách.
 
-**Báo cáo Excel đầy đủ**: Tổng quan, Chi tiết từng link (16 cột), Theo kế hoạch (Kế hoạch, Thực tế, Hợp lệ, Gỡ, Thiếu, Dư, Kết luận) và hai sheet gửi đối tác.
+Trên trang, tab **Check textlink chi tiết** có nút "Sao chép bảng" (chép các dòng đang lọc, dán thẳng vào Excel / Google Sheets).
+
+**Báo cáo Excel đầy đủ**: Tổng quan, Check textlink chi tiết (16 cột), Đối chiếu kế hoạch (Kế hoạch, Thực tế, Hợp lệ, Xóa, Thiếu, Dư, Kết luận) và hai sheet gửi đối tác: Link báo cần xóa, Textlink cần bù.
 
 ## 6. Chỉnh `config.yaml` cho từng chiến dịch
 

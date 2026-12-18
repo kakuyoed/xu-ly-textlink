@@ -95,20 +95,20 @@ def _one(by_dom, domain, i=0):
 
 @pytest.mark.parametrize("domain,idx,action,code", [
     ("kinhtemoitruong.vn", 0, "GIỮ", None),
-    ("baodansinh.vn", 0, "LOẠI KHỎI DANH SÁCH", "HTTP_4XX"),
-    ("petrotimes.vn", 0, "GỠ", "WRONG_ANCHOR"),
-    ("vietnamfinance.vn", 0, "GỠ", "NOFOLLOW"),
-    ("theleader.vn", 0, "GỠ", "WRONG_TARGET"),
-    ("markettimes.vn", 0, "LOẠI KHỎI DANH SÁCH", "NO_LINK"),
-    ("keobong88.vn", 0, "GỠ", "TOPIC_TOXIC"),
-    ("diendandoanhnghiep.vn", 0, "GỠ", "NOINDEX"),
-    ("vietnambiz.vn", 0, "LOẠI KHỎI DANH SÁCH", "NO_LINK"),
-    ("tapchicongthuong.vn", 0, "GỠ", "HIDDEN"),
-    ("tintuctonghop24h.vn", 0, "GỠ", "TOPIC_OFF"),
-    ("tintuctonghop24h.vn", 1, "GỠ", "TOPIC_OFF"),
-    ("baodautu.vn", 0, "GỠ", "OFF_PLAN"),
-    ("cafef.vn", 0, "LOẠI KHỎI DANH SÁCH", "HTTP_4XX"),
-    ("vneconomy.vn", 0, "LOẠI KHỎI DANH SÁCH", "NO_LINK"),
+    ("baodansinh.vn", 0, "XÓA LINK", "HTTP_4XX"),
+    ("petrotimes.vn", 0, "XÓA LINK", "WRONG_ANCHOR"),
+    ("vietnamfinance.vn", 0, "XÓA LINK", "NOFOLLOW"),
+    ("theleader.vn", 0, "XÓA LINK", "WRONG_TARGET"),
+    ("markettimes.vn", 0, "XÓA LINK", "NO_LINK"),
+    ("keobong88.vn", 0, "XÓA LINK", "TOPIC_TOXIC"),
+    ("diendandoanhnghiep.vn", 0, "XÓA LINK", "NOINDEX"),
+    ("vietnambiz.vn", 0, "XÓA LINK", "NO_LINK"),
+    ("tapchicongthuong.vn", 0, "XÓA LINK", "HIDDEN"),
+    ("tintuctonghop24h.vn", 0, "XÓA LINK", "TOPIC_OFF"),
+    ("tintuctonghop24h.vn", 1, "XÓA LINK", "TOPIC_OFF"),
+    ("baodautu.vn", 0, "XÓA LINK", "OFF_PLAN"),
+    ("cafef.vn", 0, "XÓA LINK", "HTTP_4XX"),
+    ("vneconomy.vn", 0, "XÓA LINK", "NO_LINK"),
     ("nangluongvietnam.vn", 1, "GIỮ", "REDIRECT"),
 ])
 def test_demo_verdicts(demo, domain, idx, action, code):
@@ -121,20 +121,20 @@ def test_demo_verdicts(demo, domain, idx, action, code):
 def test_demo_quantities(demo):
     stats = demo[3]
     assert stats["1"].shortage == 1                         # 1 dat + 1 bai 404 (loai)
-    assert stats["2"].shortage == 1 and stats["2"].to_remove == 1   # sai anchor -> go & bu
+    assert stats["2"].shortage == 1 and stats["2"].to_remove == 2   # sai anchor + 1 bai khong co link -> xoa, bu 1
     assert stats["3"].shortage == 2
     assert stats["4"].shortage == 1 and stats["4"].to_remove == 2
     assert stats["5"].surplus == 0 and stats["5"].trim == 0 and stats["5"].to_remove == 1  # URL dich sai -> go
     assert stats["6"].surplus == 4 and stats["6"].trim == 4  # du 4 (>3) -> bo bot
     assert stats["7"].surplus == 2 and stats["7"].trim == 0  # du 2 -> chap nhan
-    assert stats["8"].shortage == 2 and stats["8"].to_remove == 2
+    assert stats["8"].shortage == 2 and stats["8"].to_remove == 3
 
 
 def test_trim_keeps_best_quality(demo):
     checks = demo[2]
     row6 = [c for c in checks if c.plan is not None and c.plan.stt == "6" and c.counts_as_delivered]
     kept = [c for c in row6 if c.action == "GIỮ"]
-    trimmed = [c for c in row6 if c.action == "GỠ"]
+    trimmed = [c for c in row6 if c.action == "XÓA LINK"]
     assert all("Dư link" in c.action_reason for c in trimmed)
     assert len(kept) == 2 and len(trimmed) == 4
     assert min(c.quality for c in kept) >= max(c.quality for c in trimmed)
@@ -152,7 +152,7 @@ def test_columns_follow_three_steps(demo):
     from tlcheck.report import link_fields
     by_dom = demo[5]
     gone = link_fields(_one(by_dom, "baodansinh.vn"))
-    assert gone["http"] == "404" and gone["action"] == "LOẠI KHỎI DANH SÁCH"
+    assert gone["http"] == "404" and gone["action"] == "XÓA LINK"
     assert not any(gone[k] for k in ("hasLink", "placement", "anchor", "target", "planOk", "dest", "rel", "topic"))
     nolink = link_fields(_one(by_dom, "markettimes.vn"))
     assert nolink["hasLink"] == "Không" and not nolink["anchor"]
@@ -164,16 +164,16 @@ def test_columns_follow_three_steps(demo):
     wrong = link_fields(_one(by_dom, "petrotimes.vn"))
     assert "Anchor không khớp" in wrong["planOk"]
     tgt = link_fields(_one(by_dom, "theleader.vn"))
-    assert tgt["planOk"] == "URL đích sai" and tgt["action"] == "GỠ"
+    assert tgt["planOk"] == "URL đích sai" and tgt["action"] == "XÓA LINK"
 
 
 def test_partner_lists(demo):
     from tlcheck.reconcile import removal_requests, topup_requests
     checks, stats = demo[2], list(demo[3].values())
     rem = removal_requests(checks)
-    kinds = {r.kind for r in rem}
-    assert kinds == {"GỠ", "LOẠI KHỎI DANH SÁCH"}
-    assert len([r for r in rem if r.kind == "GỠ"]) == sum(1 for c in checks if c.action == "GỠ")
+    assert {r.kind for r in rem} == {"XÓA LINK"}
+    assert len(rem) == sum(1 for c in checks if c.action == "XÓA LINK")
+    assert any(r.reason.startswith("Bài báo trả mã 404") for r in rem)
     assert all(r.reason for r in rem)
     tops = topup_requests(stats)
     by = {t.plan_stt: t for t in tops}
@@ -189,15 +189,15 @@ def test_reports_written(demo, tmp_path):
     x = write_excel(tmp_path / "r.xlsx", checks, list(stats.values()), sm, cfg)
     n = write_partner_excel(tmp_path / "p.xlsx", checks, list(stats.values()), cfg)
     wb = load_workbook(x)
-    assert wb.sheetnames == ["Tổng quan", "Chi tiết từng link", "Theo kế hoạch", "1. Báo yêu cầu gỡ",
-                             "2. Textlink cần bù"]
-    assert wb["Chi tiết từng link"].max_row == len(checks) + 1
-    head = [c.value for c in wb["Theo kế hoạch"][1]]
-    assert head[-7:] == ["Kế hoạch", "Thực tế", "Hợp lệ", "Gỡ", "Thiếu", "Dư", "Kết luận"]
+    assert wb.sheetnames == ["Tổng quan", "Check textlink chi tiết", "Đối chiếu kế hoạch", "Link báo cần xóa",
+                             "Textlink cần bù"]
+    assert wb["Check textlink chi tiết"].max_row == len(checks) + 1
+    head = [c.value for c in wb["Đối chiếu kế hoạch"][1]]
+    assert head[-7:] == ["Kế hoạch", "Thực tế", "Hợp lệ", "Xóa", "Thiếu", "Dư", "Kết luận"]
     pw = load_workbook(n)
-    assert pw.sheetnames == ["1. Báo yêu cầu gỡ", "2. Textlink cần bù"]
-    assert [c.value for c in pw["1. Báo yêu cầu gỡ"][4]] == ["STT", "Yêu cầu", "Link báo", "Anchor", "URL đích", "Lý do"]
-    top = [c.value for c in pw["2. Textlink cần bù"][4]]
+    assert pw.sheetnames == ["Link báo cần xóa", "Textlink cần bù"]
+    assert [c.value for c in pw["Link báo cần xóa"][4]] == ["STT", "Link báo", "Anchor", "URL đích", "Lý do"]
+    top = [c.value for c in pw["Textlink cần bù"][4]]
     assert top[:6] == ["STT", "Mô tả trước", "Từ khóa", "Mô tả sau", "Dofollow", "URL đích"]
     assert top[6] == f"Số link: {sm.shortage_total}" and top[7] == "Ghi chú"
 
