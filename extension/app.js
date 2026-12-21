@@ -193,18 +193,31 @@ function renderRail(){
       el("div", {class: "run-meta"}, meta))));
   }
   $("rail-note").textContent = S.view === "loading" ? "Đang tải danh sách…" : S.jobs.length ? "" : "Chưa có lượt kiểm tra nào.";
+  $("runs-count").textContent = S.jobs.length ? "(" + S.jobs.length + ")" : "";
 }
+/* menu "Cac luot kiem tra" tren thanh tren cung */
+function setRunsMenu(open){
+  $("runs-panel").hidden = !open; $("btn-runs").setAttribute("aria-expanded", open ? "true" : "false");
+}
+$("btn-runs").addEventListener("click", e => { e.stopPropagation(); setRunsMenu($("runs-panel").hidden); });
+document.addEventListener("click", e => { if (!$("runs-panel").hidden && !e.target.closest(".runs-menu")) setRunsMenu(false); });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!$("runs-panel").hidden){ setRunsMenu(false); $("btn-runs").focus(); }
+  else if (S.focus){ S.focus = false; const r = document.querySelector(".results"); if (r) r.classList.remove("focus"); const b = $("btn-focus"); if (b) b.textContent = "⛶ Phóng to bảng"; }
+});
 
 /* ======================================================= dieu huong ===== */
 function go(){
   const v = $("view");
+  v.className = "wrap" + (S.view === "job" ? " full" : "");
   if (S.view === "new") v.replaceChildren(...viewNew().filter(Boolean));
   else if (S.view === "job") v.replaceChildren(...viewJob().filter(Boolean));
   else v.replaceChildren(el("div", {class: "card empty"}, "Đang tải…"));
   renderRail();
 }
-function openJob(id){ S.view = "job"; S.current = id; S.tab = "links"; S.filter = "ALL"; S.q = ""; try { history.replaceState(null, "", "#luot-" + id); } catch {} ensureResults(id); go(); $("view").parentElement.scrollTop = 0; }
-function openNew(){ S.view = "new"; S.current = null; try { history.replaceState(null, "", "#moi"); } catch {} go(); }
+function openJob(id){ setRunsMenu(false); S.view = "job"; S.current = id; S.tab = "links"; S.filter = "ALL"; S.q = ""; try { history.replaceState(null, "", "#luot-" + id); } catch {} ensureResults(id); go(); $("view").parentElement.scrollTop = 0; }
+function openNew(){ setRunsMenu(false); S.focus = false; S.view = "new"; S.current = null; try { history.replaceState(null, "", "#moi"); } catch {} go(); }
 $("btn-new").addEventListener("click", openNew);
 
 /* ====================================================== man hinh tao moi === */
@@ -640,7 +653,12 @@ function tabsBlock(job, res){
   const bar = el("div", {class: "tabs", role: "tablist"}, tabs.map(([k, label]) => el("button", {class: "tab", type: "button", role: "tab", "aria-selected": S.tab === k ? "true" : "false",
     onclick: e => { S.tab = k; S.filter = "ALL"; S.q = ""; bar.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", "false")); e.currentTarget.setAttribute("aria-selected", "true"); draw(); }}, label)));
   draw();
-  return el("div", {style: "display:flex;flex-direction:column;gap:12px"}, bar, body);
+  const wrap = el("div", {class: "results" + (S.focus ? " focus" : ""), style: "display:flex;flex-direction:column;gap:12px"});
+  const fbtn = el("button", {class: "btn ghost", id: "btn-focus", type: "button", title: "Bảng kết quả chiếm toàn màn hình (bấm Esc để thu nhỏ)",
+    onclick: () => { S.focus = !S.focus; wrap.classList.toggle("focus", S.focus); fbtn.textContent = S.focus ? "✕ Thu nhỏ (Esc)" : "⛶ Phóng to bảng"; wrap.scrollTop = 0; }},
+    S.focus ? "✕ Thu nhỏ (Esc)" : "⛶ Phóng to bảng");
+  wrap.append(el("div", {class: "tabs-row"}, bar, el("div", {style: "padding-bottom:6px"}, fbtn)), body);
+  return wrap;
 }
 const stateCls = v => {
   v = String(v || "");
@@ -843,7 +861,7 @@ async function exportJob(job){
   saveFile("luot-" + (slugOf(job.name) || job.id) + ".json", blob);
   toast("Đã xuất lượt kiểm tra. Gửi file này cho đồng nghiệp, họ bấm “Mở lượt kiểm tra từ file…” để xem.");
 }
-$("btn-import").addEventListener("click", () => $("file-import").click());
+$("btn-import").addEventListener("click", () => { setRunsMenu(false); $("file-import").click(); });
 $("file-import").addEventListener("change", async e => {
   const file = e.target.files[0]; e.target.value = ""; if (!file) return;
   try {

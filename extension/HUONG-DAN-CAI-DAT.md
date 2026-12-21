@@ -4,7 +4,7 @@ Tiện ích chạy hoàn toàn trên máy người dùng: mở từng bài báo,
 
 ## Cài đặt (Chrome hoặc Cốc Cốc / Edge trên máy tính)
 
-1. Tải file `kiem-tra-textlink-bao-v1.1.1.zip` và giải nén vào một thư mục cố định (ví dụ `Documents\kiem-tra-textlink-bao`). Đừng xóa thư mục này sau khi cài.
+1. Tải file `kiem-tra-textlink-bao-v1.2.0.zip` và giải nén vào một thư mục cố định (ví dụ `Documents\kiem-tra-textlink-bao`). Đừng xóa thư mục này sau khi cài.
 2. Mở Chrome, gõ `chrome://extensions` vào thanh địa chỉ.
 3. Bật **Chế độ dành cho nhà phát triển** (Developer mode) ở góc trên bên phải.
 4. Bấm **Tải tiện ích đã giải nén** (Load unpacked), chọn thư mục vừa giải nén (thư mục chứa file `manifest.json`).
@@ -33,7 +33,7 @@ Công cụ luôn mở thử từng link đích trong kế hoạch. Link trỏ t�
 
 ## Chia sẻ kết quả cho đồng nghiệp
 
-Dữ liệu lưu trong trình duyệt của từng máy. Muốn người khác xem: bấm **Xuất lượt này** (file .json) rồi gửi file; người nhận bấm **Mở lượt kiểm tra từ file…** ở cột trái.
+Dữ liệu lưu trong trình duyệt của từng máy. Muốn người khác xem: bấm **Xuất lượt này** (file .json) rồi gửi file; người nhận bấm nút **Các lượt kiểm tra** trên thanh trên cùng, chọn **Mở lượt kiểm tra từ file…**.
 
 ## Cập nhật phiên bản mới
 

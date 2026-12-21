@@ -48,7 +48,6 @@ claude-header,.topbar{display:flex;align-items:center;gap:16px;padding:10px 20px
 .brand span{color:var(--ink-3);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .topbar-tools{margin-left:auto;display:flex;gap:8px;align-items:center}
 
-.shell{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:0}
 .rail{border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column;min-height:0}
 .rail-head{padding:14px 16px 10px;display:flex;flex-direction:column;gap:10px}
 .rail-title{font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
@@ -62,7 +61,8 @@ claude-header,.topbar{display:flex;align-items:center;gap:16px;padding:10px 20px
 .rail-note{padding:10px 16px;color:var(--ink-3);font-size:12.5px}
 
 .main{overflow:auto;min-width:0}
-.wrap{max-width:1240px;margin:0 auto;padding:22px 24px 60px;display:flex;flex-direction:column;gap:18px}
+.wrap{max-width:1440px;margin:0 auto;padding:18px 24px 48px;display:flex;flex-direction:column;gap:16px}
+.wrap.full{max-width:none;padding:14px 20px 32px}
 .page-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;justify-content:space-between}
 .page-head h2{font-size:22px;font-weight:700;letter-spacing:-.015em}
 .page-head p{margin:4px 0 0;color:var(--ink-2);max-width:65ch}
@@ -173,7 +173,7 @@ details.cfg summary{cursor:pointer;font-weight:600;padding:2px 0}
 .checks{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px}
 .checks label{display:flex;gap:7px;align-items:center}
 .submit-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.table-wrap.tall{max-height:72vh;overflow:auto}
+.table-wrap.tall{max-height:calc(100vh - 210px);min-height:320px;overflow:auto}
 table.wide{min-width:0;width:max-content;border-collapse:separate;border-spacing:0}
 table.wide td{font-size:13px} table.wide th{z-index:2}
 .w-stt{min-width:48px;width:48px} .w-url{min-width:260px;max-width:300px} .w-sm{min-width:130px;max-width:170px} .w-mid{min-width:190px;max-width:240px} .w-long{min-width:280px;max-width:340px}
@@ -187,15 +187,13 @@ td mark{background:#FFE9A8;color:inherit;border-radius:2px;padding:0 1px}
 .art a{display:block;color:var(--ink-2);font-size:12px;word-break:break-all}
 .note-box{white-space:pre-wrap;font-family:var(--font-mono);font-size:12.5px;line-height:1.6;padding:16px 18px;max-height:560px;overflow:auto;margin:0}
 .empty{padding:36px 20px;text-align:center;color:var(--ink-2)}
-.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:9px 16px;border-radius:999px;font-size:13px;z-index:30;max-width:90vw}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:9px 16px;border-radius:999px;font-size:13px;z-index:50;max-width:90vw}
 .steps{counter-reset:s;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .steps li{counter-increment:s;display:flex;gap:10px;align-items:baseline}
 .steps li::before{content:counter(s);flex:none;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;display:grid;place-items:center}
 [hidden]{display:none!important}
 
 @media (max-width:900px){
-  .shell{grid-template-columns:1fr;grid-template-rows:auto 1fr}
-  .rail{border-right:0;border-bottom:1px solid var(--line);max-height:210px}
   .split,.form-grid,.cfg-grid{grid-template-columns:1fr}
   .wrap{padding:16px 16px 48px}
   .brand span{display:none}
@@ -224,3 +222,15 @@ details.adv summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--in
 .ovr:disabled{opacity:.55;cursor:not-allowed}
 .ovr-note{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 7px;font-size:12.5px}
 .ovr:focus-visible,.ovr-note:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* danh sach luot kiem tra: menu tha xuong tren thanh tren cung (khong con cot trai) */
+.main{min-height:0}
+.runs-menu{position:relative}
+#btn-runs b{color:var(--accent);margin-left:2px}
+.runs-panel{position:absolute;right:0;top:calc(100% + 6px);width:380px;max-height:min(70vh,560px);display:flex;flex-direction:column;background:var(--surface);
+  border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(20,35,43,.18);z-index:40;padding-top:8px}
+.runs-panel .runs{padding:0 8px 8px;min-height:0}
+/* phong to bang ket qua ra toan man hinh */
+.results.focus{position:fixed;inset:0;z-index:35;background:var(--paper);padding:12px 18px;overflow:auto}
+.results.focus .table-wrap.tall{max-height:calc(100vh - 150px)}
+.results .tabs-row{display:flex;align-items:flex-end;gap:10px}
+.results .tabs-row .tabs{flex:1;min-width:0}

@@ -11,21 +11,23 @@
 <div class="app">
   <header class="topbar">
     <div class="brand"><h1>Kiểm tra textlink báo</h1><span>Rà soát link đối tác đã đi so với kế hoạch</span><span class="ver" id="ver"></span></div>
-    <div class="topbar-tools"><button class="btn primary" id="btn-new" type="button">+ Lượt kiểm tra mới</button></div>
-  </header>
-  <div class="shell">
-    <aside class="rail" aria-label="Các lượt kiểm tra">
-      <div class="rail-head"><span class="rail-title">Các lượt kiểm tra</span></div>
-      <ul class="runs" id="runs"></ul>
-      <div class="rail-note" id="rail-note">Đang tải danh sách…</div>
-      <div class="rail-foot">
-        <button class="btn ghost block" id="btn-import" type="button">Mở lượt kiểm tra từ file…</button>
-        <input type="file" id="file-import" accept=".json" hidden>
-        <span class="hint">Các lượt kiểm tra lưu trên máy này. Muốn gửi đồng nghiệp xem thì bấm “Xuất lượt này” rồi gửi file.</span>
+    <div class="topbar-tools">
+      <div class="runs-menu">
+        <button class="btn" id="btn-runs" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="runs-panel">Các lượt kiểm tra <b class="num" id="runs-count"></b> ▾</button>
+        <div class="runs-panel" id="runs-panel" hidden>
+          <ul class="runs" id="runs"></ul>
+          <div class="rail-note" id="rail-note">Đang tải danh sách…</div>
+          <div class="rail-foot">
+            <button class="btn ghost block" id="btn-import" type="button">Mở lượt kiểm tra từ file…</button>
+            <input type="file" id="file-import" accept=".json" hidden>
+            <span class="hint">Các lượt kiểm tra lưu trên máy này. Muốn gửi đồng nghiệp xem thì bấm “Xuất lượt này” rồi gửi file.</span>
+          </div>
+        </div>
       </div>
-    </aside>
-    <main class="main"><div class="wrap" id="view"></div></main>
-  </div>
+      <button class="btn primary" id="btn-new" type="button">+ Lượt kiểm tra mới</button>
+    </div>
+  </header>
+  <main class="main"><div class="wrap" id="view"></div></main>
 </div>
 <div class="toast" id="toast" hidden role="status"></div>
 <script src="xlsx.full.min.js"></script>
